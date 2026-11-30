@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdaptivityProvider,
   AppRoot,
@@ -6,17 +6,19 @@ import {
   Button,
   ConfigProvider,
   Div,
+  FixedLayout,
   Footer,
   Group,
-  Header,
+  ModalRoot,
   Panel,
   PanelHeader,
   PanelHeaderButton,
   Placeholder,
   ScreenSpinner,
-  SimpleCell,
+  Separator,
   SplitCol,
   SplitLayout,
+  Text,
   View,
 } from '@vkontakte/vkui';
 import type { PlatformType } from '@vkontakte/vkui';
@@ -25,9 +27,22 @@ import {
   Icon28ErrorCircleOutline,
   Icon28FavoriteOutline,
   Icon28HelpOutline,
-  Icon28PictureOutline,
 } from '@vkontakte/icons';
-import { APP_CONFIG } from './config/constants';
+import {
+  CREATE_ALBUM_MODAL_ID,
+  CreateAlbumModal,
+} from './components/albums/CreateAlbumModal';
+import { OwnerAndAlbumBar } from './components/albums/OwnerAndAlbumBar';
+import {
+  FILTER_SORT_MODAL_ID,
+  FilterSortModal,
+} from './components/photos/FilterSortModal';
+import { PaginationBar } from './components/photos/PaginationBar';
+import { PhotoGrid } from './components/photos/PhotoGrid';
+import { SelectionToolbar } from './components/photos/SelectionToolbar';
+import { APP_CONFIG, VIRTUAL_ALBUM_IDS } from './config/constants';
+import { getPrimaryActionMode } from './domain/albums';
+import { countActiveFilters } from './domain/photos';
 import { detectInitialLanguage } from './i18n/detect';
 import { I18nProvider, useI18n } from './i18n';
 import { detectRuntimeCapabilities } from './platform/capabilities';
@@ -37,6 +52,8 @@ import {
   type AppearanceType,
   type VkBridgeAdapter,
 } from './platform/vkBridge';
+import { createAppRuntime, type AppRuntime } from './services/runtime';
+import { useWorkspaceStore } from './store/useWorkspaceStore';
 
 type BootPhase = 'init' | 'auth' | 'ready' | 'error';
 
@@ -61,8 +78,7 @@ function resolveVkuiPlatform(vkPlatform: LaunchParams['vkPlatform']): PlatformTy
 
 interface AppContentProps {
   bridge: VkBridgeAdapter;
-  launchParams: LaunchParams;
-  appearance: AppearanceType;
+  runtime: AppRuntime | null;
   bootPhase: BootPhase;
   bootError: string | null;
   authState: AuthState | null;
@@ -71,8 +87,7 @@ interface AppContentProps {
 
 function AppContent({
   bridge,
-  launchParams,
-  appearance,
+  runtime,
   bootPhase,
   bootError,
   authState,
@@ -80,15 +95,33 @@ function AppContent({
 }: AppContentProps) {
   const { t, toggleLanguage } = useI18n();
   const [favoriteAdded, setFavoriteAdded] = useState(false);
+  const [activeModal, setActiveModal] = useState<string | null>(null);
+  const visibleIdsRef = useRef<number[]>([]);
+
+  const store = useWorkspaceStore();
+  const albums = store.albumsByOwner[store.ownerId] ?? [];
+  const isDuplicatesView = store.srcAlbum === VIRTUAL_ALBUM_IDS.DUPLICATES;
+  const activeFiltersCount = countActiveFilters(store.filters, isDuplicatesView);
+  const actionMode = getPrimaryActionMode(store.srcAlbum, store.dstAlbum);
+
+  const handleVisibleIdsChange = useCallback((ids: number[]) => {
+    visibleIdsRef.current = ids;
+  }, []);
+
+  const handleToggleVisible = useCallback(() => {
+    const ids =
+      visibleIdsRef.current.length > 0
+        ? visibleIdsRef.current
+        : store.pagePhotos.slice(0, 16).map((p) => p.id);
+    store.toggleSelectVisible(ids);
+  }, [store]);
 
   const handleAddToFavorites = useCallback(async () => {
     try {
       const added = await bridge.addToFavorites();
-      if (added) {
-        setFavoriteAdded(true);
-      }
+      if (added) setFavoriteAdded(true);
     } catch {
-      // User dismissed or host rejected
+      // User dismissed
     }
   }, [bridge]);
 
@@ -96,10 +129,65 @@ function AppContent({
     bridge.openLink(APP_CONFIG.SUPPORT_GROUP_URL);
   }, [bridge]);
 
+  const primaryActionLabel =
+    actionMode === 'reorder'
+      ? t('actionReorder')
+      : actionMode === 'export'
+        ? t('actionExport')
+        : actionMode === 'move'
+          ? t('actionMove')
+          : t('actionSelectDst');
+
+  const canTriggerPrimaryAction =
+    actionMode === 'reorder'
+      ? store.totalPhotosCount >= 2
+      : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0);
+
+  const handlePrimaryAction = () => {
+    store.setWarning(t('phase5ActionPending'));
+  };
+
   const isLoading = bootPhase === 'init' || bootPhase === 'auth';
 
+  const modal = (
+    <ModalRoot activeModal={activeModal} onClose={() => setActiveModal(null)}>
+      <CreateAlbumModal
+        id={CREATE_ALBUM_MODAL_ID}
+        onClose={() => setActiveModal(null)}
+        onSubmit={async (title, description) => {
+          if (!runtime) return;
+          await store.createAlbum(runtime, title, description);
+        }}
+      />
+      <FilterSortModal
+        id={FILTER_SORT_MODAL_ID}
+        sortRule={store.sortRule}
+        reverseOrder={store.reverseOrder}
+        filters={store.filters}
+        isDuplicatesView={isDuplicatesView}
+        onClose={() => setActiveModal(null)}
+        onApply={(next) => {
+          if (!runtime) return;
+          void (async () => {
+            if (next.sortRule !== store.sortRule) {
+              await store.setSortRule(runtime, next.sortRule);
+            }
+            if (next.reverseOrder !== store.reverseOrder) {
+              await store.setReverseOrder(runtime, next.reverseOrder);
+            }
+            await store.setFilters(runtime, next.filters);
+          })();
+        }}
+        onReshuffle={() => {
+          if (!runtime) return;
+          void store.reshuffle(runtime);
+        }}
+      />
+    </ModalRoot>
+  );
+
   return (
-    <SplitLayout>
+    <SplitLayout modal={modal}>
       <SplitCol className="mp-split-col" autoSpaced>
         <View activePanel="main">
           <Panel id="main">
@@ -143,14 +231,11 @@ function AppContent({
               </Group>
             )}
 
-            {bootPhase === 'ready' && (
+            {bootPhase === 'ready' && runtime && (
               <>
                 {bridge.isMock && (
                   <Group>
-                    <Banner
-                      title={t('mockModeTitle')}
-                      subtitle={t('mockModeDesc')}
-                    />
+                    <Banner title={t('mockModeTitle')} subtitle={t('mockModeDesc')} />
                   </Group>
                 )}
 
@@ -160,41 +245,97 @@ function AppContent({
                   </Group>
                 )}
 
-                <Group header={<Header>{t('workspaceHeader')}</Header>}>
-                  <Placeholder
-                    icon={<Icon28PictureOutline width={56} height={56} />}
-                    title={t('workspacePlaceholderTitle')}
-                  >
-                    {t('workspacePlaceholderDesc')}
-                  </Placeholder>
-                </Group>
+                {store.errorMessage && (
+                  <Group>
+                    <Banner
+                      title={store.errorMessage}
+                      actions={
+                        <Button mode="secondary" size="s" onClick={store.clearMessages}>
+                          {t('close')}
+                        </Button>
+                      }
+                    />
+                  </Group>
+                )}
 
-                <Group header={<Header>{t('statusHeader')}</Header>}>
-                  <SimpleCell indicator={String(APP_CONFIG.APP_ID)}>
-                    {t('statusAppId')}
-                  </SimpleCell>
-                  <SimpleCell indicator={String(launchParams.vkUserId ?? 'Mock (100001)')}>
-                    {t('statusUserId')}
-                  </SimpleCell>
-                  <SimpleCell indicator={launchParams.vkPlatform}>
-                    {t('statusPlatform')}
-                  </SimpleCell>
-                  <SimpleCell
-                    indicator={
-                      appearance === 'dark' ? t('statusThemeDark') : t('statusThemeLight')
-                    }
-                  >
-                    {t('statusTheme')}
-                  </SimpleCell>
-                  <SimpleCell
-                    indicator={
-                      authState?.hasGroupsScope
-                        ? t('statusScopeFull')
-                        : t('statusScopePersonalOnly')
-                    }
-                  >
-                    {t('statusScope')}
-                  </SimpleCell>
+                {store.warningMessage && (
+                  <Group>
+                    <Banner
+                      title={store.warningMessage}
+                      actions={
+                        <Button mode="secondary" size="s" onClick={store.clearMessages}>
+                          {t('close')}
+                        </Button>
+                      }
+                    />
+                  </Group>
+                )}
+
+                <OwnerAndAlbumBar
+                  userId={store.userId}
+                  ownerId={store.ownerId}
+                  groups={store.groups}
+                  albums={albums}
+                  srcAlbum={store.srcAlbum}
+                  dstAlbum={store.dstAlbum}
+                  srcPhotosCount={store.totalPhotosCount}
+                  dstAlbumCount={store.dstAlbumCount}
+                  disabled={store.loadingAlbums}
+                  onOwnerChange={(nextOwnerId) => void store.setOwner(runtime, nextOwnerId)}
+                  onSrcAlbumChange={(nextSrc) => void store.setSrcAlbum(runtime, nextSrc)}
+                  onDstAlbumChange={(nextDst) => void store.setDstAlbum(runtime, nextDst)}
+                  onOpenCreateAlbum={() => setActiveModal(CREATE_ALBUM_MODAL_ID)}
+                  onRefreshAlbums={() => void store.refreshAlbums(runtime)}
+                />
+
+                <Group>
+                  <Div>
+                    <SelectionToolbar
+                      pageTotal={store.pagePhotos.length}
+                      totalAlbumCount={store.totalPhotosCount}
+                      selectedCount={store.selectedIds.length}
+                      allSelected={store.allSelected}
+                      isDuplicatesView={isDuplicatesView}
+                      activeFiltersCount={activeFiltersCount}
+                      hasCustomSort={store.sortRule !== 'byOrder' || store.reverseOrder}
+                      disabled={store.loadingPhotos}
+                      onToggleAll={store.toggleSelectAll}
+                      onTogglePage={store.toggleSelectPage}
+                      onToggleVisible={handleToggleVisible}
+                      onClearSelection={store.clearSelection}
+                      onOpenFilterSort={() => setActiveModal(FILTER_SORT_MODAL_ID)}
+                    />
+                  </Div>
+
+                  {store.pagesCount > 0 && (
+                    <>
+                      <Separator />
+                      <Div>
+                        <PaginationBar
+                          currentPage={store.currentPage}
+                          pagesCount={store.pagesCount}
+                          dirtyPage={store.dirtyPage}
+                          disabled={store.loadingPhotos || store.allSelected}
+                          onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
+                          onRefreshPage={() => void store.refreshCurrentPage(runtime)}
+                        />
+                      </Div>
+                    </>
+                  )}
+
+                  <Separator />
+
+                  <PhotoGrid
+                    photos={store.pagePhotos}
+                    selectedIds={store.selectedIds}
+                    allSelected={store.allSelected}
+                    sortRule={store.sortRule}
+                    hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
+                    loading={store.loadingPhotos}
+                    loadingProgress={store.loadingProgress}
+                    onToggleSelect={store.toggleSelectPhoto}
+                    onVisibleIdsChange={handleVisibleIdsChange}
+                  />
                 </Group>
 
                 <Group>
@@ -220,6 +361,26 @@ function AppContent({
                 <Footer>
                   {t('footerCopy')} · v{APP_CONFIG.APP_VERSION}
                 </Footer>
+
+                <div className="mp-sticky-bottom-spacer" />
+
+                <FixedLayout vertical="bottom" filled>
+                  <div className="mp-sticky-action-bar">
+                    <Text weight="2">
+                      {t('selectedCounter')}:{' '}
+                      {store.allSelected
+                        ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
+                        : `${store.selectedIds.length} / ${store.pagePhotos.length}`}
+                    </Text>
+                    <Button
+                      size="m"
+                      disabled={!canTriggerPrimaryAction || store.loadingPhotos}
+                      onClick={handlePrimaryAction}
+                    >
+                      {primaryActionLabel}
+                    </Button>
+                  </div>
+                </FixedLayout>
               </>
             )}
           </Panel>
@@ -260,6 +421,7 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
   const [bootPhase, setBootPhase] = useState<BootPhase>('init');
   const [bootError, setBootError] = useState<string | null>(null);
   const [authState, setAuthState] = useState<AuthState | null>(null);
+  const [runtime, setRuntime] = useState<AppRuntime | null>(null);
   const [bootNonce, setBootNonce] = useState(0);
 
   useEffect(() => {
@@ -272,6 +434,7 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
 
   useEffect(() => {
     let cancelled = false;
+    let createdRuntime: AppRuntime | null = null;
 
     async function bootstrap() {
       setBootPhase('init');
@@ -298,6 +461,34 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
         }
         if (cancelled) return;
 
+        const nextRuntime = createAppRuntime({
+          bridge,
+          accessToken: tokenResult.accessToken,
+          isMobileWebView: capabilities.isMobileWebView,
+          onAuthRequired: async () => {
+            try {
+              const refreshed = await bridge.getAuthToken(
+                APP_CONFIG.APP_ID,
+                hasGroupsScope ? APP_CONFIG.VK_AUTH_SCOPE_FULL : APP_CONFIG.VK_AUTH_SCOPE_MINIMAL,
+              );
+              return refreshed.accessToken;
+            } catch {
+              return null;
+            }
+          },
+        });
+        createdRuntime = nextRuntime;
+
+        const effectiveUserId = launchParams.vkUserId ?? 100001;
+        await useWorkspaceStore
+          .getState()
+          .initialize(nextRuntime, effectiveUserId, hasGroupsScope);
+        if (cancelled) {
+          nextRuntime.dispose();
+          return;
+        }
+
+        setRuntime(nextRuntime);
         setAuthState({
           accessToken: tokenResult.accessToken,
           hasGroupsScope,
@@ -314,8 +505,9 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
     void bootstrap();
     return () => {
       cancelled = true;
+      createdRuntime?.dispose();
     };
-  }, [bridge, bootNonce]);
+  }, [bridge, bootNonce, capabilities.isMobileWebView, launchParams.vkUserId]);
 
   const handleRetryBoot = useCallback(() => {
     setBootNonce((n) => n + 1);
@@ -332,8 +524,7 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
           <I18nProvider initialLanguage={initialLanguage}>
             <AppContent
               bridge={bridge}
-              launchParams={launchParams}
-              appearance={appearance}
+              runtime={runtime}
               bootPhase={bootPhase}
               bootError={bootError}
               authState={authState}
