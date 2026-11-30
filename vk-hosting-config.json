@@ -1,9 +1,9 @@
 {
   "static_path": "build",
-  "app_id": 54291183,
+  "app_id": 54931713,
   "endpoints": {
-    "mobile": "albumManager3.html",
-    "web": "albumManager3.html",
-    "mvk": "albumManager3.html"
+    "mobile": "index.html",
+    "web": "index.html",
+    "mvk": "index.html"
   }
 }
