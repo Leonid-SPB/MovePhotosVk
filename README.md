@@ -1,4 +1,4 @@
-# Move Photos, VK.com application for photo management
+# Move Photos, VK.ru application for photo management
  
 ![alt text](https://github.com/Leonid-SPB/MovePhotosVk/blob/master/doc/icons/logo75.jpg "Logo") 
  
@@ -8,7 +8,7 @@
 * search duplicates in selected album or in all photos;
 * works for groups where user is admin, editor or moderator.
 
-### App link at VK.com https://vk.com/movephotos3, 650K installs
+### App link at VK.ru https://vk.ru/movephotos3, 650K installs
 
 ### Screenshots
 

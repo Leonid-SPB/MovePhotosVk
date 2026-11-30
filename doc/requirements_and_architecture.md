@@ -203,7 +203,7 @@ MovePhotosVk 4.0 is a ground-up refactoring of MovePhotosVk 3.8 that preserves f
 | **NFR-05** | **Background Browser Tab Execution** | Dedicated **Web Worker** generates unthrottled scheduler ticks and executes perceptual hashing so long tasks keep full speed in hidden desktop tabs; Web Locks API prevents tab discard where supported; document title displays live `%` progress. |
 | **NFR-06** | **Adaptive UI & Performance** | Seamless rendering across `desktop_web`, `mobile_web`, `mobile_iphone`, `mobile_android`, `mobile_ipad`; light/dark VKUI appearance sync; initial JS bundle < 350 KB gzipped; 500-photo page render < 100ms with zero main-thread hashing stalls. |
 | **NFR-07** | **Persistent Preferences** | Schema-versioned preferences stored in **VK Bridge Storage** (`VKWebAppStorageGet`/`Set`, respecting 4KB/key limit) with synchronous `localStorage` fallback for offline/dev modes. |
-| **NFR-08** | **Security & Code Quality** | Zero `dangerouslySetInnerHTML`, zero raw HTML concatenation, zero external CDN `<script>` tags; TypeScript `strict: true`; ESLint clean; automated unit/integration test coverage for all core services. |
+| **NFR-08** | **Security, Domain & Code Quality** | Zero `dangerouslySetInnerHTML`, zero raw HTML concatenation, zero external CDN `<script>` tags; always use `vk.ru` (never `vk.com`) for all VK links in code and docs; TypeScript `strict: true`; ESLint clean; automated unit/integration test coverage for all core services. |
 
 ---
 

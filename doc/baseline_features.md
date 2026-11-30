@@ -92,7 +92,7 @@ Each feature is assigned a baseline ID (`F-xx`) for traceability into the refact
 - Loads high-resolution image (`sizes` preference `['y', 'x']`).
 - **Viewer chrome & metadata:**
   - Header: `Фото X/Y: ❤ likes, 💬 comments, 📢 reposts`, selection checkbox overlay, and close button.
-  - Caption: album title, upload timestamp (`YYYY.MM.DD HH:MM:SS`), link to open original VK photo (`vk.com/photo<owner>_<id>`), and full photo description.
+  - Caption: album title, upload timestamp (`YYYY.MM.DD HH:MM:SS`), link to open original VK photo (`vk.ru/photo<owner>_<id>`), and full photo description.
 - **Controls & hotkeys:**
   - Next / Previous (`→` / `←` arrows and on-screen buttons).
   - Auto-slideshow Play / Pause (5-second interval).
@@ -163,7 +163,7 @@ Each feature is assigned a baseline ID (`F-xx`) for traceability into the refact
 - **Onboarding & engagement dialogs (persisted via VK `storage`):**
   - First-run `"Добро Пожаловать!"` dialog (`isWelcomed3`) linking to Help page.
   - Post-task `"Оцените приложение"` dialog (`isRated3`), blinking the footer VK Like widget.
-- **Footer & Help:** Author attribution (`vk.com/id105876`), VK Like widget, Help wiki link (`vk.com/pages?oid=-45558877&p=MovePhotosHelp`), and support community (`vk.com/club45558877`).
+- **Footer & Help:** Author attribution (`vk.ru/id105876`), VK Like widget, Help wiki link (`vk.ru/pages?oid=-45558877&p=MovePhotosHelp`), and support community (`vk.ru/club45558877`).
 
 ### F-12: Unused / Legacy Shared Code (Exclude from Migration)
 The repository contains utilities inherited from a shared codebase across other VK apps by the same author (e.g., "Photo Rating") that are **not used** by MovePhotosVk and should **not** be migrated unless explicitly added to future scope:
