@@ -63,7 +63,7 @@ function makeSeedPhotos(ownerId: number, albumId: number, startId: number, count
 export function createMockVkBridge(userId: number): VkBridgeAdapter {
   const groups: MockGroup[] = [
     { id: 45558877, name: 'MovePhotos Support Community', screen_name: 'club45558877' },
-    { id: 98765432, name: 'Photography Club (Demo)', screen_name: 'photo_club_demo' },
+    { id: 98765432, name: 'Photography Club &amp; Demo', screen_name: 'photo_club_demo' },
   ];
 
   const albumsByOwner = new Map<number, MockAlbum[]>([
@@ -104,6 +104,14 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
   let nextAlbumId = 500;
   const memoryStorage = new Map<string, string>();
 
+  function syncAlbumSizes(ownerId: number): void {
+    const ownerAlbums = albumsByOwner.get(ownerId);
+    if (!ownerAlbums) return;
+    for (const album of ownerAlbums) {
+      album.size = photos.filter((p) => p.owner_id === ownerId && p.album_id === album.id).length;
+    }
+  }
+
   function readStorage(key: string): string {
     try {
       return localStorage.getItem(MOCK_STORAGE_PREFIX + key) ?? memoryStorage.get(key) ?? '';
@@ -119,6 +127,68 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
     } catch {
       // Ignore storage quota / disabled localStorage in tests
     }
+  }
+
+  function handleExecute(code: string): unknown {
+    // 1. movePhotoList
+    const moveListMatch = /^var oid=(-?\d+),tid=(-?\d+),phl=\[([\d,]+)\]/.exec(code);
+    if (moveListMatch && code.includes('API.photos.move')) {
+      const ownerId = Number(moveListMatch[1]);
+      const targetId = Number(moveListMatch[2]);
+      const ids = (moveListMatch[3] ?? '').split(',').map((s) => Number(s));
+      const results = ids.map((id) => {
+        const photo = photos.find((p) => p.owner_id === ownerId && p.id === id);
+        if (!photo) {
+          return { id, ok: 0, err: 100 };
+        }
+        photo.album_id = targetId;
+        return { id, ok: 1, err: 0 };
+      });
+      syncAlbumSizes(ownerId);
+      return results;
+    }
+
+    // 2. moveAllPhotos
+    const moveAllMatch = /^var oid=(-?\d+),sid=(-?\d+),tid=(-?\d+),skp=(\d+);/.exec(code);
+    if (moveAllMatch && code.includes('API.photos.get')) {
+      const ownerId = Number(moveAllMatch[1]);
+      const srcId = Number(moveAllMatch[2]);
+      const targetId = Number(moveAllMatch[3]);
+      const skip = Number(moveAllMatch[4]);
+      const matching = photos
+        .filter((p) => p.owner_id === ownerId && p.album_id === srcId)
+        .slice(skip, skip + 24);
+      const movedIds: number[] = [];
+      for (const p of matching) {
+        p.album_id = targetId;
+        movedIds.push(p.id);
+      }
+      syncAlbumSizes(ownerId);
+      return { ph_cnt: matching.length, moved_ids: movedIds, err_cnt: 0 };
+    }
+
+    // 3. reorderPhotoList
+    const reorderMatch = /^var oid=(-?\d+),pida=(\d+),phl=\[([\d,]+)\]/.exec(code);
+    if (reorderMatch && code.includes('API.photos.reorderPhotos')) {
+      const ownerId = Number(reorderMatch[1]);
+      let afterId = Number(reorderMatch[2]);
+      const ids = (reorderMatch[3] ?? '').split(',').map((s) => Number(s));
+      for (const photoId of ids) {
+        const movingIdx = photos.findIndex((p) => p.owner_id === ownerId && p.id === photoId);
+        if (movingIdx === -1) {
+          return { count: ids.indexOf(photoId), last_id: afterId, error_code: 100 };
+        }
+        const [moving] = photos.splice(movingIdx, 1);
+        const afterIdx = photos.findIndex((p) => p.owner_id === ownerId && p.id === afterId);
+        if (moving) {
+          photos.splice(afterIdx + 1, 0, moving);
+        }
+        afterId = photoId;
+      }
+      return { count: ids.length, last_id: afterId };
+    }
+
+    throw new Error(`MockVkBridge: unsupported execute script: ${code.slice(0, 60)}`);
   }
 
   return {
@@ -137,13 +207,16 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
 
     async callApiMethod(method: string, params: VkApiCallParams): Promise<unknown> {
       if (method === 'groups.get') {
-        return { count: groups.length, items: groups };
+        const offset = Number(params.offset ?? 0);
+        const count = Number(params.count ?? 500);
+        return { count: groups.length, items: groups.slice(offset, offset + count) };
       }
 
       if (method === 'photos.getAlbums') {
         const ownerId = Number(params.owner_id ?? userId);
+        syncAlbumSizes(ownerId);
         const list = albumsByOwner.get(ownerId) ?? [];
-        return { count: list.length, items: list };
+        return { count: list.length, items: list.map((a) => ({ ...a })) };
       }
 
       if (method === 'photos.get') {
@@ -154,7 +227,9 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
             ? SERVICE_ALBUM_IDS.SAVED
             : rawAlbum === 'wall'
               ? SERVICE_ALBUM_IDS.WALL
-              : Number(rawAlbum);
+              : rawAlbum === 'profile'
+                ? SERVICE_ALBUM_IDS.PROFILE
+                : Number(rawAlbum);
         const offset = Number(params.offset ?? 0);
         const count = Number(params.count ?? 200);
         const rev = Number(params.rev ?? 0) === 1;
@@ -165,8 +240,39 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
         }
         return {
           count: filtered.length,
-          items: count === 0 ? [] : filtered.slice(offset, offset + count),
+          items: count === 0 ? [] : filtered.slice(offset, offset + count).map((p) => ({ ...p })),
         };
+      }
+
+      if (method === 'photos.getAll') {
+        const ownerId = Number(params.owner_id ?? userId);
+        const offset = Number(params.offset ?? 0);
+        const count = Number(params.count ?? 200);
+        const noService = Number(params.no_service_albums ?? 0) === 1;
+        const filtered = photos.filter(
+          (p) => p.owner_id === ownerId && (!noService || p.album_id > 0),
+        );
+        return {
+          count: filtered.length,
+          items: count === 0 ? [] : filtered.slice(offset, offset + count).map((p) => ({ ...p })),
+        };
+      }
+
+      if (method === 'photos.getById') {
+        const rawIds = String(params.photos ?? '')
+          .split(',')
+          .filter(Boolean);
+        const found: MockPhoto[] = [];
+        for (const pair of rawIds) {
+          const [oidStr, pidStr] = pair.split('_');
+          const oid = Number(oidStr);
+          const pid = Number(pidStr);
+          const match = photos.find((p) => p.owner_id === oid && p.id === pid);
+          if (match) {
+            found.push({ ...match });
+          }
+        }
+        return found;
       }
 
       if (method === 'photos.createAlbum') {
@@ -181,7 +287,11 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
         };
         const existing = albumsByOwner.get(ownerId) ?? [];
         albumsByOwner.set(ownerId, [...existing, album]);
-        return album;
+        return { ...album };
+      }
+
+      if (method === 'execute') {
+        return handleExecute(String(params.code ?? ''));
       }
 
       throw new Error(`MockVkBridge: unimplemented method "${method}"`);
