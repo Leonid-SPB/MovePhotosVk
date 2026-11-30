@@ -8,6 +8,31 @@ export default defineConfig({
     outDir: 'build',
     emptyOutDir: true,
     sourcemap: true,
+    rollupOptions: {
+      output: {
+        manualChunks(id) {
+          if (!id.includes('node_modules')) return undefined;
+          if (
+            id.includes('yet-another-react-lightbox') ||
+            id.includes('fflate') ||
+            id.includes('zod') ||
+            id.includes('idb') ||
+            id.includes('zustand')
+          ) {
+            return 'utils-vendor';
+          }
+          if (
+            id.includes('/react/') ||
+            id.includes('/react-dom/') ||
+            id.includes('/scheduler/') ||
+            id.includes('@vkontakte/')
+          ) {
+            return 'vk-react-vendor';
+          }
+          return undefined;
+        },
+      },
+    },
   },
   worker: {
     format: 'es',

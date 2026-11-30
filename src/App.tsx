@@ -25,7 +25,10 @@ import {
 import type { PlatformType } from '@vkontakte/vkui';
 import {
   Icon20CopyOutline,
+  Icon20LikeOutline,
+  Icon20ShareOutline,
   Icon24GlobeOutline,
+  Icon24HelpOutline,
   Icon24HistoryBackwardOutline,
   Icon28ErrorCircleOutline,
   Icon28FavoriteOutline,
@@ -42,6 +45,8 @@ import {
   DuplicateSettingsModal,
   type DuplicateScanSettings,
 } from './components/duplicates/DuplicateSettingsModal';
+import { HELP_MODAL_ID, HelpModal } from './components/help/HelpModal';
+import { WELCOME_MODAL_ID, WelcomeModal } from './components/help/WelcomeModal';
 import { PhotoLightbox } from './components/lightbox/PhotoLightbox';
 import {
   FILTER_SORT_MODAL_ID,
@@ -148,7 +153,7 @@ function AppContent({
   authState,
   onRetryBoot,
 }: AppContentProps) {
-  const { t, toggleLanguage } = useI18n();
+  const { language, setLanguage, t } = useI18n();
   const [favoriteAdded, setFavoriteAdded] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{ open: boolean; index: number }>({
@@ -159,8 +164,29 @@ function AppContent({
   const [checkpoints, setCheckpoints] = useState<TaskCheckpoint[]>([]);
   const [undoRecords, setUndoRecords] = useState<UndoRecord[]>([]);
   const visibleIdsRef = useRef<number[]>([]);
+  const welcomeTriggeredRef = useRef(false);
 
   const store = useWorkspaceStore();
+
+  // Sync persisted user language preference and show first-run Welcome modal on real VK host
+  useEffect(() => {
+    if (bootPhase !== 'ready' || !runtime) return;
+    if (store.preferences.language === 'ru' || store.preferences.language === 'en') {
+      setLanguage(store.preferences.language);
+    }
+    if (!bridge.isMock && !store.preferences.welcomed && !welcomeTriggeredRef.current) {
+      welcomeTriggeredRef.current = true;
+      setActiveModal(WELCOME_MODAL_ID);
+    }
+  }, [bootPhase, runtime, bridge.isMock, store.preferences.language, store.preferences.welcomed, setLanguage]);
+
+  const handleToggleLanguage = useCallback(() => {
+    const nextLang = language === 'ru' ? 'en' : 'ru';
+    setLanguage(nextLang);
+    if (runtime) {
+      void store.setLanguagePreference(runtime, nextLang);
+    }
+  }, [language, setLanguage, runtime, store]);
   const albums = useMemo(
     () => store.albumsByOwner[store.ownerId] ?? [],
     [store.albumsByOwner, store.ownerId],
@@ -227,6 +253,22 @@ function AppContent({
     try {
       const added = await bridge.addToFavorites();
       if (added) setFavoriteAdded(true);
+    } catch {
+      // User dismissed
+    }
+  }, [bridge]);
+
+  const handleRecommend = useCallback(async () => {
+    try {
+      await bridge.recommend();
+    } catch {
+      // User dismissed
+    }
+  }, [bridge]);
+
+  const handleShare = useCallback(async () => {
+    try {
+      await bridge.share(APP_CONFIG.APP_URL);
     } catch {
       // User dismissed
     }
@@ -563,6 +605,22 @@ function AppContent({
         onClose={() => setActiveModal(null)}
         onUndo={(record) => void handleUndoRecord(record)}
       />
+      <WelcomeModal
+        id={WELCOME_MODAL_ID}
+        onClose={() => {
+          setActiveModal(null);
+          if (runtime) void store.markWelcomed(runtime);
+        }}
+        onOpenHelp={() => {
+          if (runtime) void store.markWelcomed(runtime);
+          setActiveModal(HELP_MODAL_ID);
+        }}
+      />
+      <HelpModal
+        id={HELP_MODAL_ID}
+        onClose={() => setActiveModal(null)}
+        onOpenLink={(url) => bridge.openLink(url)}
+      />
     </ModalRoot>
   );
 
@@ -576,7 +634,7 @@ function AppContent({
                 <div className="mp-header-actions">
                   <PanelHeaderButton
                     aria-label={t('languageName')}
-                    onClick={toggleLanguage}
+                    onClick={handleToggleLanguage}
                   >
                     <span className="mp-header-actions">
                       <Icon24GlobeOutline />
@@ -584,19 +642,27 @@ function AppContent({
                     </span>
                   </PanelHeaderButton>
                   {bootPhase === 'ready' && (
-                    <PanelHeaderButton
-                      aria-label={t('undoHistoryBtn')}
-                      onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
-                    >
-                      <span className="mp-header-actions">
-                        <Icon24HistoryBackwardOutline />
-                        {undoRecords.length > 0 && (
-                          <Counter size="s" mode="primary">
-                            {undoRecords.length}
-                          </Counter>
-                        )}
-                      </span>
-                    </PanelHeaderButton>
+                    <>
+                      <PanelHeaderButton
+                        aria-label={t('undoHistoryBtn')}
+                        onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
+                      >
+                        <span className="mp-header-actions">
+                          <Icon24HistoryBackwardOutline />
+                          {undoRecords.length > 0 && (
+                            <Counter size="s" mode="primary">
+                              {undoRecords.length}
+                            </Counter>
+                          )}
+                        </span>
+                      </PanelHeaderButton>
+                      <PanelHeaderButton
+                        aria-label={t('helpBtn')}
+                        onClick={() => setActiveModal(HELP_MODAL_ID)}
+                      >
+                        <Icon24HelpOutline />
+                      </PanelHeaderButton>
+                    </>
                   )}
                 </div>
               }
@@ -792,6 +858,20 @@ function AppContent({
                       onClick={() => void handleAddToFavorites()}
                     >
                       {t('actionFavorites')}
+                    </Button>
+                    <Button
+                      mode="secondary"
+                      before={<Icon20LikeOutline />}
+                      onClick={() => void handleRecommend()}
+                    >
+                      {t('actionRecommend')}
+                    </Button>
+                    <Button
+                      mode="secondary"
+                      before={<Icon20ShareOutline />}
+                      onClick={() => void handleShare()}
+                    >
+                      {t('actionShare')}
                     </Button>
                     <Button
                       mode="tertiary"

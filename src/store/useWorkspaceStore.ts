@@ -102,6 +102,8 @@ interface WorkspaceState {
       includeWallProfile: boolean;
     },
   ) => Promise<void>;
+  markWelcomed: (runtime: AppRuntime) => Promise<void>;
+  setLanguagePreference: (runtime: AppRuntime, lang: 'ru' | 'en') => Promise<void>;
 
   setSortRule: (runtime: AppRuntime, rule: SortRule) => Promise<void>;
   setReverseOrder: (runtime: AppRuntime, reverse: boolean) => Promise<void>;
@@ -733,6 +735,21 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         duplicateSimilarityThreshold: settings.similarityThreshold,
         duplicateKeepRule: settings.keepRule,
         duplicateIncludeWallProfile: settings.includeWallProfile,
+      });
+      set({ preferences: prefs });
+    },
+
+    async markWelcomed(runtime) {
+      if (get().preferences.welcomed) return;
+      const prefs = await runtime.preferencesStore.patch(get().preferences, {
+        welcomed: true,
+      });
+      set({ preferences: prefs });
+    },
+
+    async setLanguagePreference(runtime, lang) {
+      const prefs = await runtime.preferencesStore.patch(get().preferences, {
+        language: lang,
       });
       set({ preferences: prefs });
     },

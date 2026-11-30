@@ -110,6 +110,38 @@ describe('App Phase 4 & 5 workspace', () => {
     });
   });
 
+  it('opens built-in Help modal and triggers VK Bridge Recommend and Share actions', async () => {
+    const base = createMockVkBridge(100001);
+    let sharedLink = '';
+    let recommended = false;
+    const bridge = {
+      ...base,
+      async recommend() {
+        recommended = true;
+        return true;
+      },
+      async share(link: string) {
+        sharedLink = link;
+        return true;
+      },
+    };
+
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    const helpBtn = await screen.findByRole('button', { name: 'Справка' });
+    fireEvent.click(helpBtn);
+    expect(await screen.findByText('Справка — Перенос Фото 4.0')).toBeInTheDocument();
+
+    fireEvent.click(screen.getAllByRole('button', { name: 'Закрыть' })[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Рекомендовать' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Поделиться' }));
+
+    await waitFor(() => {
+      expect(recommended).toBe(true);
+      expect(sharedLink).toBe('https://vk.ru/app54931713');
+    });
+  });
+
   it('falls back to photos-only scope if photos,groups auth fails', async () => {
     const base = createMockVkBridge(100001);
     const bridge = {
