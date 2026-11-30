@@ -68,6 +68,8 @@ export type TaskType =
   | 'move_selected'
   | 'move_all'
   | 'reorder'
+  | 'undo_move'
+  | 'undo_reorder'
   | 'duplicate_scan'
   | 'preload_album'
   | 'export';

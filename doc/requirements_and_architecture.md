@@ -142,7 +142,8 @@ MovePhotosVk 4.0 is a ground-up refactoring of MovePhotosVk 3.8 that preserves f
     - If source is a **reversible album** (not `-15` / `-6`), prefer fetching photo IDs first (or capturing IDs inside `moveAllPhotos` return value: `{ moved_ids: [...], err_cnt, ph_cnt }`) so **Move All is also 100% Undoable**! *(Key architectural improvement over legacy `moveAllPhotos`, which only returned counts and couldn't support Undo!)*
     - Keeps the 24-photo `execute` batch (`1× photos.get(count: 24) + 24× photos.move`) and `skipCnt` offset for unmovable items.
 - **FR-08.4 (Undo execution):**
-  - Accessible via an **Undo / Task History** drawer showing the last **10** completed/partially-aborted Move and Reorder tasks.
+  - Each user batch operation (e.g., moving 35 selected photos, moving all 800+ photos in an album, or reordering an entire album) is recorded as **one single Undo entry** in the **Undo / Task History** drawer (last **10** entries).
+  - Undo runs as a first-class persistent, reliable batch task (`undo_move` / `undo_reorder`) through `ReliableVkApiClient` + `TaskEngine`, writing per-batch IndexedDB checkpoints and trimming already-restored items so interrupted Undo operations can be paused, resumed across reloads/mobile suspensions, or retried without repeating completed work.
   - Non-reversible tasks (moves out of Saved `-15` or Profile `-6`) are explicitly marked with a lock badge and tooltip explaining VK's restriction.
   - Mixed-album moves from Duplicates where *some* photos came from Saved `-15` and *others* came from regular albums support **partial Undo** (restoring all reversible photos and explicitly reporting how many Saved-album photos cannot be returned).
 
