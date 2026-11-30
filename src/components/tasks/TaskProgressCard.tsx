@@ -1,0 +1,124 @@
+import { Button, Div, Footnote, Group, Progress, Text } from '@vkontakte/vkui';
+import {
+  Icon20CancelCircleOutline,
+  Icon20PauseCircle,
+  Icon20PlayCircle,
+} from '@vkontakte/icons';
+import { useI18n } from '../../i18n';
+import type { TaskSnapshot } from '../../tasks/taskEngine';
+
+interface TaskProgressCardProps {
+  snapshot: TaskSnapshot;
+  onPause: () => void;
+  onResume: () => void;
+  onAbort: () => void;
+  onDismiss: () => void;
+}
+
+export function TaskProgressCard({
+  snapshot,
+  onPause,
+  onResume,
+  onAbort,
+  onDismiss,
+}: TaskProgressCardProps) {
+  const { t } = useI18n();
+
+  if (snapshot.status === 'idle') {
+    return null;
+  }
+
+  const isRunning = snapshot.status === 'running';
+  const isPaused = snapshot.status === 'paused';
+  const isActive = isRunning || isPaused;
+
+  const statusText =
+    snapshot.status === 'running'
+      ? t('taskStatusRunning')
+      : snapshot.status === 'paused'
+        ? snapshot.pauseReason === 'offline'
+          ? t('taskStatusPausedOffline')
+          : t('taskStatusPaused')
+        : snapshot.status === 'completed'
+          ? t('taskStatusCompleted')
+          : snapshot.status === 'aborted'
+            ? t('taskStatusAborted')
+            : t('taskStatusFailed');
+
+  return (
+    <Group>
+      <Div>
+        <div className="mp-toolbar-row" style={{ marginBottom: 8 }}>
+          <div>
+            <Text weight="2">
+              {snapshot.label} — {statusText}
+            </Text>
+            <Footnote>
+              {snapshot.processed} / {snapshot.total} ({snapshot.percent}%)
+              {snapshot.failedCount > 0
+                ? ` · ${t('taskErrorsLabel')}: ${snapshot.failedCount}`
+                : ''}
+            </Footnote>
+          </div>
+
+          <div className="mp-toolbar-group">
+            {isRunning && (
+              <Button
+                size="s"
+                mode="secondary"
+                before={<Icon20PauseCircle />}
+                onClick={onPause}
+              >
+                {t('taskPauseBtn')}
+              </Button>
+            )}
+            {isPaused && (
+              <Button
+                size="s"
+                mode="primary"
+                before={<Icon20PlayCircle />}
+                onClick={onResume}
+              >
+                {t('taskResumeBtn')}
+              </Button>
+            )}
+            {isActive && (
+              <Button
+                size="s"
+                appearance="negative"
+                mode="secondary"
+                before={<Icon20CancelCircleOutline />}
+                onClick={onAbort}
+              >
+                {t('taskAbortBtn')}
+              </Button>
+            )}
+            {!isActive && (
+              <Button size="s" mode="tertiary" onClick={onDismiss}>
+                {t('close')}
+              </Button>
+            )}
+          </div>
+        </div>
+
+        <Progress
+          aria-label={snapshot.label}
+          value={snapshot.percent}
+          appearance={
+            snapshot.status === 'failed'
+              ? 'negative'
+              : snapshot.status === 'completed'
+                ? 'positive'
+                : 'accent'
+          }
+        />
+
+        {snapshot.errorMessage && (
+          <Footnote style={{ marginTop: 6, color: 'var(--vkui--color_text_negative, #e64646)' }}>
+            {snapshot.errorMessage}
+          </Footnote>
+        )}
+      </Div>
+    </Group>
+  );
+}

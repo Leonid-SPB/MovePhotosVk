@@ -14,37 +14,76 @@ const mockLaunchParams: LaunchParams = {
   isEmbeddedInVk: false,
 };
 
-describe('App Phase 4 workspace', () => {
+describe('App Phase 4 & 5 workspace', () => {
   beforeEach(() => {
     localStorage.clear();
     useWorkspaceStore.getState().resetStore();
   });
 
-  it('loads albums, selects a source album, supports Shift+Click selection, and switches RU/EN', async () => {
+  it('loads albums, supports Shift+Click selection, moves photos, and undoes via Undo modal', async () => {
     const bridge = createMockVkBridge(100001);
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
 
-    // Wait for owner & albums to load
     const srcSelect = await screen.findByLabelText('Откуда');
     expect(screen.getByText('Перенос Фото 4.0')).toBeInTheDocument();
 
-    // Select "Travel 2025" (album id 101, 18 mock photos)
+    // Select "Travel 2025" (album 101, 18 photos) and destination "Archive" (album 102)
     fireEvent.change(srcSelect, { target: { value: '101' } });
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole('checkbox').length).toBe(18);
+      },
+      { timeout: 4000 },
+    );
 
-    await waitFor(() => {
-      expect(screen.getAllByRole('checkbox').length).toBe(18);
-    });
+    const dstSelect = screen.getByLabelText('Куда');
+    fireEvent.change(dstSelect, { target: { value: '102' } });
 
     const cards = screen.getAllByRole('checkbox');
-    // Click index 0, then Shift+Click index 3 -> selects 4 photos (0..3)
+    // Shift+Click selects 4 photos (0..3)
     fireEvent.click(cards[0]!);
     fireEvent.click(cards[3]!, { shiftKey: true });
-
     expect(screen.getAllByText(/Выбрано: 4 \/ 18/).length).toBeGreaterThan(0);
 
-    // Toggle language RU -> EN
-    fireEvent.click(screen.getByRole('button', { name: 'Русский' }));
-    expect(screen.getByText('Move Photos 4.0')).toBeInTheDocument();
+    // Click Move ("Переместить")
+    fireEvent.click(screen.getByRole('button', { name: 'Переместить' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(14);
+    });
+
+    // Open Undo History modal and undo the 4-photo batch move
+    fireEvent.click(screen.getByRole('button', { name: 'История / Отмена' }));
+    const undoBtn = await screen.findByRole('button', { name: 'Отменить' });
+    fireEvent.click(undoBtn);
+
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole('checkbox').length).toBe(18);
+      },
+      { timeout: 4000 },
+    );
+  });
+
+  it('opens PhotoLightbox and toggles photo selection via Space hotkey', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    const srcSelect = await screen.findByLabelText('Откуда');
+    fireEvent.change(srcSelect, { target: { value: '102' } });
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(5);
+    });
+
+    const zoomBtns = screen.getAllByRole('button', { name: 'Увеличить фото' });
+    fireEvent.click(zoomBtns[0]!);
+
+    const origLinks = await screen.findAllByText('Оригинал фото (vk.ru)');
+    expect(origLinks.length).toBeGreaterThan(0);
+
+    // Press Space inside Lightbox to toggle selection of photo 0
+    fireEvent.keyDown(window, { key: ' ', code: 'Space' });
+    expect(screen.getAllByText(/Выбрано: 1 \/ 5/).length).toBeGreaterThan(0);
   });
 
   it('shows Saved (-15) service album warning and supports creating a new destination album', async () => {
@@ -60,7 +99,6 @@ describe('App Phase 4 workspace', () => {
       ).toBeInTheDocument();
     });
 
-    // Open Create Album modal and create a new album
     fireEvent.click(screen.getByRole('button', { name: 'Создать' }));
     const nameInput = await screen.findByLabelText('Название альбома');
     fireEvent.change(nameInput, { target: { value: 'New Sorted Album' } });

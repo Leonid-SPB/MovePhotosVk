@@ -73,6 +73,10 @@ interface WorkspaceState {
   goToPage: (runtime: AppRuntime, pageIndex: number) => Promise<void>;
   refreshCurrentPage: (runtime: AppRuntime) => Promise<void>;
   markPageDirty: () => void;
+  removeMovedPhotos: (movedIds: number[], dstAlbumId: number) => void;
+  prepareReorderLists: (
+    runtime: AppRuntime,
+  ) => Promise<{ previousPhotoIds: number[]; orderedPhotoIds: number[] }>;
 
   toggleSelectPhoto: (photoId: number, index: number, shiftKey?: boolean) => void;
   toggleSelectAll: () => void;
@@ -510,6 +514,61 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     markPageDirty() {
       set({ dirtyPage: true });
+    },
+
+    removeMovedPhotos(movedIds, dstAlbumId) {
+      if (movedIds.length === 0) return;
+      const movedSet = new Set(movedIds);
+      set((s) => {
+        const nextPagePhotos = s.pagePhotos.filter((p) => !movedSet.has(p.id));
+        const removedFromPage = s.pagePhotos.length - nextPagePhotos.length;
+        const nextTotal = Math.max(0, s.totalPhotosCount - removedFromPage);
+        const nextFull = s.fullAlbumCache
+          ? s.fullAlbumCache.filter((p) => !movedSet.has(p.id))
+          : null;
+        const nextDups = s.duplicatesPhotos.filter((p) => !movedSet.has(p.id));
+        const nextPagesCache: Record<number, VkPhoto[]> = {
+          [s.currentPage]: nextPagePhotos,
+        };
+        const nextDstCount =
+          s.dstAlbum === dstAlbumId ? s.dstAlbumCount + movedIds.length : s.dstAlbumCount;
+
+        return {
+          pagePhotos: nextPagePhotos,
+          pagesCache: nextPagesCache,
+          fullAlbumCache: nextFull,
+          duplicatesPhotos: nextDups,
+          totalPhotosCount: nextTotal,
+          pagesCount: computePagesCount(nextTotal, APP_CONFIG.PHOTOS_PER_PAGE),
+          dstAlbumCount: nextDstCount,
+          selectedIds: s.selectedIds.filter((id) => !movedSet.has(id)),
+          dirtyPage: nextPagePhotos.length > 0,
+        };
+      });
+    },
+
+    async prepareReorderLists(runtime) {
+      const state = get();
+      if (typeof state.srcAlbum !== 'number') {
+        return { previousPhotoIds: [], orderedPhotoIds: [] };
+      }
+      const controller = cancelActivePhotoLoad();
+      const allPhotos = await ensureFullAlbumLoaded(
+        runtime,
+        state.ownerId,
+        state.srcAlbum,
+        controller.signal,
+      );
+      const previousPhotoIds = [...allPhotos]
+        .sort((a, b) => (a.originalIndex ?? 0) - (b.originalIndex ?? 0))
+        .map((p) => p.id);
+      const orderedPhotoIds = applyPhotoSorting(
+        allPhotos,
+        state.sortRule,
+        state.reverseOrder,
+        state.shuffleSeed,
+      ).map((p) => p.id);
+      return { previousPhotoIds, orderedPhotoIds };
     },
 
     toggleSelectPhoto(photoId, index, shiftKey = false) {

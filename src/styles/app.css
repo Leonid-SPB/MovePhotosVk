@@ -197,3 +197,64 @@ body,
   gap: 8px;
   justify-content: center;
 }
+
+.mp-lightbox-select-btn {
+  border: 1px solid rgba(255, 255, 255, 0.55);
+  background: rgba(0, 0, 0, 0.55);
+  color: #ffffff;
+  border-radius: 8px;
+  padding: 6px 12px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  margin-right: 6px;
+}
+
+.mp-lightbox-select-btn--selected {
+  background: #e64646;
+  border-color: #ffffff;
+}
+
+.mp-lightbox-footer {
+  width: 100%;
+  max-width: 900px;
+  margin: 0 auto;
+  padding: 10px 16px calc(10px + env(safe-area-inset-bottom, 0px));
+  background: rgba(0, 0, 0, 0.72);
+  color: #ffffff;
+  font-size: 13px;
+  line-height: 18px;
+}
+
+.mp-lightbox-meta-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  font-weight: 600;
+}
+
+.mp-lightbox-meta-sub {
+  margin-top: 4px;
+  opacity: 0.85;
+  font-size: 12px;
+}
+
+.mp-lightbox-caption {
+  margin-top: 6px;
+  max-height: 72px;
+  overflow-y: auto;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+.mp-lightbox-orig-link {
+  border: none;
+  background: transparent;
+  color: #71aaeb;
+  font-weight: 600;
+  cursor: pointer;
+  padding: 0;
+  text-decoration: underline;
+}

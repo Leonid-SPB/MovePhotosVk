@@ -5,6 +5,7 @@ import {
   Banner,
   Button,
   ConfigProvider,
+  Counter,
   Div,
   FixedLayout,
   Footer,
@@ -24,6 +25,7 @@ import {
 import type { PlatformType } from '@vkontakte/vkui';
 import {
   Icon24GlobeOutline,
+  Icon24HistoryBackwardOutline,
   Icon28ErrorCircleOutline,
   Icon28FavoriteOutline,
   Icon28HelpOutline,
@@ -33,6 +35,7 @@ import {
   CreateAlbumModal,
 } from './components/albums/CreateAlbumModal';
 import { OwnerAndAlbumBar } from './components/albums/OwnerAndAlbumBar';
+import { PhotoLightbox } from './components/lightbox/PhotoLightbox';
 import {
   FILTER_SORT_MODAL_ID,
   FilterSortModal,
@@ -40,9 +43,16 @@ import {
 import { PaginationBar } from './components/photos/PaginationBar';
 import { PhotoGrid } from './components/photos/PhotoGrid';
 import { SelectionToolbar } from './components/photos/SelectionToolbar';
+import { ResumeCheckpointBanner } from './components/tasks/ResumeCheckpointBanner';
+import { TaskProgressCard } from './components/tasks/TaskProgressCard';
+import {
+  UNDO_HISTORY_MODAL_ID,
+  UndoHistoryModal,
+} from './components/tasks/UndoHistoryModal';
 import { APP_CONFIG, VIRTUAL_ALBUM_IDS } from './config/constants';
-import { getPrimaryActionMode } from './domain/albums';
-import { countActiveFilters } from './domain/photos';
+import { checkAlbumOverflow, getPrimaryActionMode } from './domain/albums';
+import { countActiveFilters, hasActiveFilters } from './domain/photos';
+import type { TaskCheckpoint, UndoRecord } from './domain/types';
 import { detectInitialLanguage } from './i18n/detect';
 import { I18nProvider, useI18n } from './i18n';
 import { detectRuntimeCapabilities } from './platform/capabilities';
@@ -54,6 +64,20 @@ import {
 } from './platform/vkBridge';
 import { createAppRuntime, type AppRuntime } from './services/runtime';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
+import {
+  resumeMoveAllCheckpoint,
+  runMoveAllTask,
+} from './tasks/runners/moveAllRunner';
+import {
+  resumeMoveSelectedCheckpoint,
+  runMoveSelectedTask,
+} from './tasks/runners/moveSelectedRunner';
+import {
+  resumeReorderCheckpoint,
+  runReorderTask,
+} from './tasks/runners/reorderRunner';
+import type { TaskSnapshot } from './tasks/taskEngine';
+import { executeUndoRecord, resumeUndoCheckpoint } from './tasks/undoService';
 
 type BootPhase = 'init' | 'auth' | 'ready' | 'error';
 
@@ -61,6 +85,19 @@ interface AuthState {
   accessToken: string;
   hasGroupsScope: boolean;
 }
+
+const IDLE_TASK_SNAPSHOT: TaskSnapshot = {
+  id: null,
+  type: null,
+  status: 'idle',
+  label: '',
+  processed: 0,
+  total: 0,
+  percent: 0,
+  failedCount: 0,
+  errorMessage: null,
+  pauseReason: null,
+};
 
 function resolveVkuiPlatform(vkPlatform: LaunchParams['vkPlatform']): PlatformType {
   if (vkPlatform === 'desktop_web' || vkPlatform === 'unknown') {
@@ -96,13 +133,54 @@ function AppContent({
   const { t, toggleLanguage } = useI18n();
   const [favoriteAdded, setFavoriteAdded] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
+  const [lightboxState, setLightboxState] = useState<{ open: boolean; index: number }>({
+    open: false,
+    index: 0,
+  });
+  const [taskSnapshot, setTaskSnapshot] = useState<TaskSnapshot>(IDLE_TASK_SNAPSHOT);
+  const [checkpoints, setCheckpoints] = useState<TaskCheckpoint[]>([]);
+  const [undoRecords, setUndoRecords] = useState<UndoRecord[]>([]);
   const visibleIdsRef = useRef<number[]>([]);
 
   const store = useWorkspaceStore();
-  const albums = store.albumsByOwner[store.ownerId] ?? [];
+  const albums = useMemo(
+    () => store.albumsByOwner[store.ownerId] ?? [],
+    [store.albumsByOwner, store.ownerId],
+  );
+  const albumTitleMap = useMemo(() => {
+    const map: Record<number, string> = {};
+    for (const a of albums) {
+      map[a.id] = a.title;
+    }
+    return map;
+  }, [albums]);
+
   const isDuplicatesView = store.srcAlbum === VIRTUAL_ALBUM_IDS.DUPLICATES;
   const activeFiltersCount = countActiveFilters(store.filters, isDuplicatesView);
   const actionMode = getPrimaryActionMode(store.srcAlbum, store.dstAlbum);
+  const isTaskBusy = taskSnapshot.status === 'running' || taskSnapshot.status === 'paused';
+
+  const refreshTaskStorage = useCallback(async () => {
+    if (!runtime) return;
+    const [cps, undos] = await Promise.all([
+      runtime.taskDb.listCheckpoints(store.ownerId),
+      runtime.taskDb.listUndoRecords(store.ownerId),
+    ]);
+    setCheckpoints(cps);
+    setUndoRecords(undos);
+  }, [runtime, store.ownerId]);
+
+  useEffect(() => {
+    if (!runtime) return;
+    return runtime.taskEngine.subscribe((snap) => {
+      setTaskSnapshot(snap);
+    });
+  }, [runtime]);
+
+  useEffect(() => {
+    if (!runtime || bootPhase !== 'ready') return;
+    void refreshTaskStorage();
+  }, [runtime, bootPhase, store.ownerId, taskSnapshot.status, refreshTaskStorage]);
 
   const handleVisibleIdsChange = useCallback((ids: number[]) => {
     visibleIdsRef.current = ids;
@@ -129,6 +207,205 @@ function AppContent({
     bridge.openLink(APP_CONFIG.SUPPORT_GROUP_URL);
   }, [bridge]);
 
+  const getAlbumLabel = useCallback(
+    (albumId: number | string): string => {
+      if (albumId === VIRTUAL_ALBUM_IDS.DUPLICATES) return t('duplicatesAlbum');
+      if (typeof albumId === 'number') {
+        return albumTitleMap[albumId] ?? `#${albumId}`;
+      }
+      return String(albumId);
+    },
+    [albumTitleMap, t],
+  );
+
+  const handlePrimaryAction = useCallback(async () => {
+    if (!runtime || isTaskBusy) return;
+    store.clearMessages();
+
+    if (actionMode === 'export') {
+      store.setWarning(t('exportPhase6Note'));
+      return;
+    }
+
+    if (actionMode === 'reorder' && typeof store.srcAlbum === 'number') {
+      const unchanged = store.sortRule === 'byOrder' && !store.reverseOrder;
+      if (unchanged || store.totalPhotosCount < 2) {
+        store.setWarning(t('reorderUnchangedNote'));
+        return;
+      }
+
+      const { previousPhotoIds, orderedPhotoIds } = await store.prepareReorderLists(runtime);
+      if (orderedPhotoIds.length < 2) {
+        store.setWarning(t('reorderUnchangedNote'));
+        return;
+      }
+
+      await runReorderTask({
+        ownerId: store.ownerId,
+        albumId: store.srcAlbum,
+        albumTitle: getAlbumLabel(store.srcAlbum),
+        orderedPhotoIds,
+        previousPhotoIds,
+        endpoints: runtime.endpoints,
+        taskEngine: runtime.taskEngine,
+        label: t('taskTypeReorder'),
+      });
+
+      await store.refreshCurrentPage(runtime);
+      await refreshTaskStorage();
+      return;
+    }
+
+    if (actionMode === 'move' && typeof store.dstAlbum === 'number') {
+      const dstAlbumId = store.dstAlbum;
+      const srcTitle = getAlbumLabel(store.srcAlbum);
+      const dstTitle = getAlbumLabel(dstAlbumId);
+
+      // Full-album server-side move (unfiltered album with "All" selected)
+      if (
+        store.allSelected &&
+        typeof store.srcAlbum === 'number' &&
+        !hasActiveFilters(store.filters, false)
+      ) {
+        const overflow = checkAlbumOverflow(store.totalPhotosCount, store.dstAlbumCount);
+        if (overflow.overflow) {
+          store.setWarning(t('overflowError'));
+          return;
+        }
+
+        await runMoveAllTask({
+          ownerId: store.ownerId,
+          srcAlbumId: store.srcAlbum,
+          targetAlbumId: dstAlbumId,
+          srcAlbumTitle: srcTitle,
+          dstAlbumTitle: dstTitle,
+          totalPhotos: store.totalPhotosCount,
+          endpoints: runtime.endpoints,
+          taskEngine: runtime.taskEngine,
+          label: t('taskTypeMoveAll'),
+          onBatchMoved: (ids) => store.removeMovedPhotos(ids, dstAlbumId),
+        });
+
+        store.clearSelection();
+        await store.refreshAlbums(runtime);
+        await store.refreshCurrentPage(runtime);
+        await refreshTaskStorage();
+        return;
+      }
+
+      // Move selected photos (single/multi/page/visible/filtered)
+      const selectedSet = new Set(store.selectedIds);
+      const sourcePool = store.allSelected && store.fullAlbumCache
+        ? store.fullAlbumCache
+        : store.pagePhotos;
+      const itemsToMove = sourcePool
+        .filter((p) => store.allSelected || selectedSet.has(p.id))
+        .map((p) => ({ photoId: p.id, fromAlbumId: p.album_id }));
+
+      if (itemsToMove.length === 0) return;
+
+      const overflow = checkAlbumOverflow(itemsToMove.length, store.dstAlbumCount);
+      if (overflow.overflow) {
+        store.setWarning(t('overflowError'));
+        return;
+      }
+
+      await runMoveSelectedTask({
+        ownerId: store.ownerId,
+        targetAlbumId: dstAlbumId,
+        srcAlbumTitle: srcTitle,
+        dstAlbumTitle: dstTitle,
+        items: itemsToMove,
+        endpoints: runtime.endpoints,
+        taskEngine: runtime.taskEngine,
+        label: t('taskTypeMoveSelected'),
+        onBatchMoved: (ids) => store.removeMovedPhotos(ids, dstAlbumId),
+      });
+
+      await store.refreshAlbums(runtime);
+      if (useWorkspaceStore.getState().pagePhotos.length === 0) {
+        await store.refreshCurrentPage(runtime);
+      }
+      await refreshTaskStorage();
+    }
+  }, [
+    runtime,
+    isTaskBusy,
+    store,
+    actionMode,
+    t,
+    getAlbumLabel,
+    refreshTaskStorage,
+  ]);
+
+  const handleUndoRecord = useCallback(
+    async (record: UndoRecord) => {
+      if (!runtime || isTaskBusy) return;
+      store.clearMessages();
+      const label =
+        record.type === 'move' ? t('taskTypeUndoMove') : t('taskTypeUndoReorder');
+      await executeUndoRecord(record, runtime.endpoints, runtime.taskEngine, runtime.taskDb, label);
+      await store.refreshAlbums(runtime);
+      if (store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
+        await store.refreshCurrentPage(runtime);
+      }
+      await refreshTaskStorage();
+    },
+    [runtime, isTaskBusy, store, t, refreshTaskStorage],
+  );
+
+  const handleResumeCheckpoint = useCallback(
+    async (checkpoint: TaskCheckpoint) => {
+      if (!runtime || isTaskBusy) return;
+      store.clearMessages();
+      if (checkpoint.type === 'move_selected') {
+        await resumeMoveSelectedCheckpoint(
+          checkpoint,
+          runtime.endpoints,
+          runtime.taskEngine,
+          t('taskTypeMoveSelected'),
+        );
+      } else if (checkpoint.type === 'move_all') {
+        await resumeMoveAllCheckpoint(
+          checkpoint,
+          runtime.endpoints,
+          runtime.taskEngine,
+          t('taskTypeMoveAll'),
+        );
+      } else if (checkpoint.type === 'reorder') {
+        await resumeReorderCheckpoint(
+          checkpoint,
+          runtime.endpoints,
+          runtime.taskEngine,
+          t('taskTypeReorder'),
+        );
+      } else if (checkpoint.type === 'undo_move' || checkpoint.type === 'undo_reorder') {
+        await resumeUndoCheckpoint(
+          checkpoint,
+          runtime.endpoints,
+          runtime.taskEngine,
+          runtime.taskDb,
+          checkpoint.type === 'undo_move' ? t('taskTypeUndoMove') : t('taskTypeUndoReorder'),
+        );
+      }
+      await store.refreshAlbums(runtime);
+      if (store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
+        await store.refreshCurrentPage(runtime);
+      }
+      await refreshTaskStorage();
+    },
+    [runtime, isTaskBusy, store, t, refreshTaskStorage],
+  );
+
+  const handleDiscardCheckpoint = useCallback(
+    async (checkpointId: string) => {
+      if (!runtime) return;
+      await runtime.taskDb.deleteCheckpoint(checkpointId);
+      await refreshTaskStorage();
+    },
+    [runtime, refreshTaskStorage],
+  );
+
   const primaryActionLabel =
     actionMode === 'reorder'
       ? t('actionReorder')
@@ -139,13 +416,10 @@ function AppContent({
           : t('actionSelectDst');
 
   const canTriggerPrimaryAction =
-    actionMode === 'reorder'
+    !isTaskBusy &&
+    (actionMode === 'reorder'
       ? store.totalPhotosCount >= 2
-      : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0);
-
-  const handlePrimaryAction = () => {
-    store.setWarning(t('phase5ActionPending'));
-  };
+      : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0));
 
   const isLoading = bootPhase === 'init' || bootPhase === 'auth';
 
@@ -183,6 +457,13 @@ function AppContent({
           void store.reshuffle(runtime);
         }}
       />
+      <UndoHistoryModal
+        id={UNDO_HISTORY_MODAL_ID}
+        records={undoRecords}
+        busy={isTaskBusy}
+        onClose={() => setActiveModal(null)}
+        onUndo={(record) => void handleUndoRecord(record)}
+      />
     </ModalRoot>
   );
 
@@ -193,15 +474,32 @@ function AppContent({
           <Panel id="main">
             <PanelHeader
               before={
-                <PanelHeaderButton
-                  aria-label={t('languageName')}
-                  onClick={toggleLanguage}
-                >
-                  <span className="mp-header-actions">
-                    <Icon24GlobeOutline />
-                    <span>{t('languageToggle')}</span>
-                  </span>
-                </PanelHeaderButton>
+                <div className="mp-header-actions">
+                  <PanelHeaderButton
+                    aria-label={t('languageName')}
+                    onClick={toggleLanguage}
+                  >
+                    <span className="mp-header-actions">
+                      <Icon24GlobeOutline />
+                      <span>{t('languageToggle')}</span>
+                    </span>
+                  </PanelHeaderButton>
+                  {bootPhase === 'ready' && (
+                    <PanelHeaderButton
+                      aria-label={t('undoHistoryBtn')}
+                      onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
+                    >
+                      <span className="mp-header-actions">
+                        <Icon24HistoryBackwardOutline />
+                        {undoRecords.length > 0 && (
+                          <Counter size="s" mode="primary">
+                            {undoRecords.length}
+                          </Counter>
+                        )}
+                      </span>
+                    </PanelHeaderButton>
+                  )}
+                </div>
               }
             >
               {t('appTitle')}
@@ -245,6 +543,23 @@ function AppContent({
                   </Group>
                 )}
 
+                {!isTaskBusy && checkpoints.length > 0 && (
+                  <ResumeCheckpointBanner
+                    checkpoints={checkpoints}
+                    disabled={isTaskBusy}
+                    onResume={(cp) => void handleResumeCheckpoint(cp)}
+                    onDiscard={(id) => void handleDiscardCheckpoint(id)}
+                  />
+                )}
+
+                <TaskProgressCard
+                  snapshot={taskSnapshot}
+                  onPause={() => runtime.taskEngine.pause('manual')}
+                  onResume={() => runtime.taskEngine.resume()}
+                  onAbort={() => runtime.taskEngine.abort()}
+                  onDismiss={() => runtime.taskEngine.reset()}
+                />
+
                 {store.errorMessage && (
                   <Group>
                     <Banner
@@ -280,7 +595,7 @@ function AppContent({
                   dstAlbum={store.dstAlbum}
                   srcPhotosCount={store.totalPhotosCount}
                   dstAlbumCount={store.dstAlbumCount}
-                  disabled={store.loadingAlbums}
+                  disabled={store.loadingAlbums || isTaskBusy}
                   onOwnerChange={(nextOwnerId) => void store.setOwner(runtime, nextOwnerId)}
                   onSrcAlbumChange={(nextSrc) => void store.setSrcAlbum(runtime, nextSrc)}
                   onDstAlbumChange={(nextDst) => void store.setDstAlbum(runtime, nextDst)}
@@ -298,7 +613,7 @@ function AppContent({
                       isDuplicatesView={isDuplicatesView}
                       activeFiltersCount={activeFiltersCount}
                       hasCustomSort={store.sortRule !== 'byOrder' || store.reverseOrder}
-                      disabled={store.loadingPhotos}
+                      disabled={store.loadingPhotos || isTaskBusy}
                       onToggleAll={store.toggleSelectAll}
                       onTogglePage={store.toggleSelectPage}
                       onToggleVisible={handleToggleVisible}
@@ -315,7 +630,7 @@ function AppContent({
                           currentPage={store.currentPage}
                           pagesCount={store.pagesCount}
                           dirtyPage={store.dirtyPage}
-                          disabled={store.loadingPhotos || store.allSelected}
+                          disabled={store.loadingPhotos || store.allSelected || isTaskBusy}
                           onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
                           onRefreshPage={() => void store.refreshCurrentPage(runtime)}
                         />
@@ -334,9 +649,22 @@ function AppContent({
                     loading={store.loadingPhotos}
                     loadingProgress={store.loadingProgress}
                     onToggleSelect={store.toggleSelectPhoto}
+                    onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
                     onVisibleIdsChange={handleVisibleIdsChange}
                   />
                 </Group>
+
+                <PhotoLightbox
+                  open={lightboxState.open}
+                  index={lightboxState.index}
+                  photos={store.pagePhotos}
+                  selectedIds={store.selectedIds}
+                  allSelected={store.allSelected}
+                  albumTitleMap={albumTitleMap}
+                  onClose={() => setLightboxState((s) => ({ ...s, open: false }))}
+                  onToggleSelect={(photoId, idx) => store.toggleSelectPhoto(photoId, idx, false)}
+                  onOpenOriginalLink={(url) => bridge.openLink(url)}
+                />
 
                 <Group>
                   <Div className="mp-footer-actions">
@@ -375,7 +703,7 @@ function AppContent({
                     <Button
                       size="m"
                       disabled={!canTriggerPrimaryAction || store.loadingPhotos}
-                      onClick={handlePrimaryAction}
+                      onClick={() => void handlePrimaryAction()}
                     >
                       {primaryActionLabel}
                     </Button>
