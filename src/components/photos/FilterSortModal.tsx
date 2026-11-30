@@ -14,7 +14,7 @@ import {
   Switch,
 } from '@vkontakte/vkui';
 import { Icon24Cancel } from '@vkontakte/icons';
-import type { FilterCriteria, SortRule } from '../../domain/types';
+import type { FilterCriteria, SortRule, VkAlbum } from '../../domain/types';
 import { useI18n } from '../../i18n';
 import { DEFAULT_FILTERS } from '../../storage/preferencesStore';
 
@@ -26,6 +26,7 @@ interface FilterSortModalProps {
   reverseOrder: boolean;
   filters: FilterCriteria;
   isDuplicatesView: boolean;
+  albums?: VkAlbum[];
   onClose: () => void;
   onApply: (next: {
     sortRule: SortRule;
@@ -41,6 +42,7 @@ export function FilterSortModal({
   reverseOrder,
   filters,
   isDuplicatesView,
+  albums = [],
   onClose,
   onApply,
   onReshuffle,
@@ -58,6 +60,9 @@ export function FilterSortModal({
   const [draftMinComments, setDraftMinComments] = useState<string>(
     filters.minComments !== null ? String(filters.minComments) : '',
   );
+  const [draftDupAlbumId, setDraftDupAlbumId] = useState<string>(
+    filters.duplicateAlbumId !== null ? String(filters.duplicateAlbumId) : '',
+  );
 
   useEffect(() => {
     setDraftSort(sortRule);
@@ -67,6 +72,9 @@ export function FilterSortModal({
     setDraftDateTo(filters.dateTo ?? '');
     setDraftMinLikes(filters.minLikes !== null ? String(filters.minLikes) : '');
     setDraftMinComments(filters.minComments !== null ? String(filters.minComments) : '');
+    setDraftDupAlbumId(
+      filters.duplicateAlbumId !== null ? String(filters.duplicateAlbumId) : '',
+    );
   }, [sortRule, reverseOrder, filters]);
 
   const parseOptionalNonNegInt = (val: string): number | null => {
@@ -77,6 +85,7 @@ export function FilterSortModal({
   };
 
   const handleApply = () => {
+    const parsedDupAlbum = draftDupAlbumId ? Number.parseInt(draftDupAlbumId, 10) : null;
     onApply({
       sortRule: draftSort,
       reverseOrder: draftReverse,
@@ -87,6 +96,10 @@ export function FilterSortModal({
         dateTo: draftDateTo || null,
         minLikes: parseOptionalNonNegInt(draftMinLikes),
         minComments: parseOptionalNonNegInt(draftMinComments),
+        duplicateAlbumId:
+          parsedDupAlbum !== null && Number.isSafeInteger(parsedDupAlbum)
+            ? parsedDupAlbum
+            : null,
       },
     });
     onClose();
@@ -98,6 +111,7 @@ export function FilterSortModal({
     setDraftDateTo('');
     setDraftMinLikes('');
     setDraftMinComments('');
+    setDraftDupAlbumId('');
     onApply({
       sortRule: draftSort,
       reverseOrder: draftReverse,
@@ -169,6 +183,23 @@ export function FilterSortModal({
       )}
 
       <Group header={<Header>{t('filterSectionTitle')}</Header>}>
+        {isDuplicatesView && albums.length > 0 && (
+          <FormItem top={t('filterDupAlbumLabel')}>
+            <NativeSelect
+              slotProps={{ select: { 'aria-label': t('filterDupAlbumLabel') } }}
+              value={draftDupAlbumId}
+              onChange={(e) => setDraftDupAlbumId(e.target.value)}
+            >
+              <option value="">{t('filterDupAlbumAll')}</option>
+              {albums.map((album) => (
+                <option key={album.id} value={String(album.id)}>
+                  {album.title}
+                </option>
+              ))}
+            </NativeSelect>
+          </FormItem>
+        )}
+
         <FormItem top={t('filterTextLabel')}>
           <Input
             slotProps={{ input: { 'aria-label': t('filterTextLabel') } }}

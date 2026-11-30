@@ -24,6 +24,7 @@ import {
 } from '@vkontakte/vkui';
 import type { PlatformType } from '@vkontakte/vkui';
 import {
+  Icon20CopyOutline,
   Icon24GlobeOutline,
   Icon24HistoryBackwardOutline,
   Icon28ErrorCircleOutline,
@@ -35,6 +36,12 @@ import {
   CreateAlbumModal,
 } from './components/albums/CreateAlbumModal';
 import { OwnerAndAlbumBar } from './components/albums/OwnerAndAlbumBar';
+import { DuplicateGroupList } from './components/duplicates/DuplicateGroupList';
+import {
+  DUPLICATE_SETTINGS_MODAL_ID,
+  DuplicateSettingsModal,
+  type DuplicateScanSettings,
+} from './components/duplicates/DuplicateSettingsModal';
 import { PhotoLightbox } from './components/lightbox/PhotoLightbox';
 import {
   FILTER_SORT_MODAL_ID,
@@ -51,11 +58,18 @@ import {
 } from './components/tasks/UndoHistoryModal';
 import { APP_CONFIG, VIRTUAL_ALBUM_IDS } from './config/constants';
 import { checkAlbumOverflow, getPrimaryActionMode } from './domain/albums';
+import {
+  filterDuplicateGroupsByAlbum,
+  flattenDuplicateGroups,
+} from './domain/duplicates';
 import { countActiveFilters, hasActiveFilters } from './domain/photos';
 import type { TaskCheckpoint, UndoRecord } from './domain/types';
 import { detectInitialLanguage } from './i18n/detect';
 import { I18nProvider, useI18n } from './i18n';
-import { detectRuntimeCapabilities } from './platform/capabilities';
+import {
+  detectRuntimeCapabilities,
+  type RuntimeCapabilities,
+} from './platform/capabilities';
 import { parseLaunchParams, type LaunchParams } from './platform/launchParams';
 import {
   createVkBridgeAdapter,
@@ -64,6 +78,8 @@ import {
 } from './platform/vkBridge';
 import { createAppRuntime, type AppRuntime } from './services/runtime';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
+import { runDuplicateScanTask } from './tasks/runners/duplicateScanRunner';
+import { runExportTask } from './tasks/runners/exportRunner';
 import {
   resumeMoveAllCheckpoint,
   runMoveAllTask,
@@ -116,6 +132,7 @@ function resolveVkuiPlatform(vkPlatform: LaunchParams['vkPlatform']): PlatformTy
 interface AppContentProps {
   bridge: VkBridgeAdapter;
   runtime: AppRuntime | null;
+  capabilities: RuntimeCapabilities;
   bootPhase: BootPhase;
   bootError: string | null;
   authState: AuthState | null;
@@ -125,6 +142,7 @@ interface AppContentProps {
 function AppContent({
   bridge,
   runtime,
+  capabilities,
   bootPhase,
   bootError,
   authState,
@@ -156,6 +174,17 @@ function AppContent({
   }, [albums]);
 
   const isDuplicatesView = store.srcAlbum === VIRTUAL_ALBUM_IDS.DUPLICATES;
+  const visibleDuplicateGroups = useMemo(
+    () =>
+      isDuplicatesView
+        ? filterDuplicateGroupsByAlbum(store.duplicateGroups, store.filters.duplicateAlbumId)
+        : [],
+    [isDuplicatesView, store.duplicateGroups, store.filters.duplicateAlbumId],
+  );
+  const lightboxPhotos = useMemo(
+    () => (isDuplicatesView ? flattenDuplicateGroups(visibleDuplicateGroups) : store.pagePhotos),
+    [isDuplicatesView, visibleDuplicateGroups, store.pagePhotos],
+  );
   const activeFiltersCount = countActiveFilters(store.filters, isDuplicatesView);
   const actionMode = getPrimaryActionMode(store.srcAlbum, store.dstAlbum);
   const isTaskBusy = taskSnapshot.status === 'running' || taskSnapshot.status === 'paused';
@@ -223,7 +252,26 @@ function AppContent({
     store.clearMessages();
 
     if (actionMode === 'export') {
-      store.setWarning(t('exportPhase6Note'));
+      const selectedSet = new Set(store.selectedIds);
+      const exportPool = isDuplicatesView ? lightboxPhotos : store.pagePhotos;
+      const exportPhotos = exportPool.filter((p) => store.allSelected || selectedSet.has(p.id));
+      if (exportPhotos.length === 0) return;
+
+      const outcome = await runExportTask({
+        ownerId: store.ownerId,
+        albumTitle: getAlbumLabel(store.srcAlbum),
+        photos: exportPhotos,
+        supportsZipDownload: capabilities.supportsBlobDownload,
+        taskEngine: runtime.taskEngine,
+        label: t('exportZipLabel'),
+      });
+
+      if (outcome.modeUsed === 'html_fallback') {
+        store.setWarning(t('exportHtmlFallbackNote'));
+      } else if (outcome.modeUsed === 'unsupported') {
+        store.setWarning(t('exportUnsupportedNote'));
+      }
+      store.clearSelection();
       return;
     }
 
@@ -336,7 +384,43 @@ function AppContent({
     t,
     getAlbumLabel,
     refreshTaskStorage,
+    capabilities.supportsBlobDownload,
+    isDuplicatesView,
+    lightboxPhotos,
   ]);
+
+  const handleStartDuplicateScan = useCallback(
+    async (settings: DuplicateScanSettings) => {
+      if (!runtime || isTaskBusy) return;
+      store.clearMessages();
+      await store.updateDuplicatePreferences(runtime, settings);
+
+      const scanAlbumId = typeof store.srcAlbum === 'number' ? store.srcAlbum : null;
+      const outcome = await runDuplicateScanTask({
+        ownerId: store.ownerId,
+        srcAlbumId: scanAlbumId,
+        includeWallProfile: settings.includeWallProfile,
+        similarityThreshold: settings.similarityThreshold,
+        endpoints: runtime.endpoints,
+        worker: runtime.worker,
+        taskEngine: runtime.taskEngine,
+        labels: {
+          collecting: t('dupPhaseCollecting'),
+          hashing: t('dupPhaseHashing'),
+          clustering: t('dupPhaseClustering'),
+          enriching: t('dupPhaseEnriching'),
+        },
+      });
+
+      if (outcome.snapshot.status === 'completed') {
+        store.setDuplicateResults(outcome.groups);
+        store.setWarning(
+          `${t('dupSummaryFound')}: ${outcome.groups.length} (${flattenDuplicateGroups(outcome.groups).length})`,
+        );
+      }
+    },
+    [runtime, isTaskBusy, store, t],
+  );
 
   const handleUndoRecord = useCallback(
     async (record: UndoRecord) => {
@@ -439,6 +523,7 @@ function AppContent({
         reverseOrder={store.reverseOrder}
         filters={store.filters}
         isDuplicatesView={isDuplicatesView}
+        albums={albums}
         onClose={() => setActiveModal(null)}
         onApply={(next) => {
           if (!runtime) return;
@@ -456,6 +541,20 @@ function AppContent({
           if (!runtime) return;
           void store.reshuffle(runtime);
         }}
+      />
+      <DuplicateSettingsModal
+        id={DUPLICATE_SETTINGS_MODAL_ID}
+        scopeAlbumTitle={
+          typeof store.srcAlbum === 'number' ? getAlbumLabel(store.srcAlbum) : null
+        }
+        settings={{
+          similarityThreshold: store.preferences.duplicateSimilarityThreshold,
+          keepRule: store.preferences.duplicateKeepRule,
+          includeWallProfile: store.preferences.duplicateIncludeWallProfile,
+        }}
+        busy={isTaskBusy}
+        onClose={() => setActiveModal(null)}
+        onStartScan={(settings) => void handleStartDuplicateScan(settings)}
       />
       <UndoHistoryModal
         id={UNDO_HISTORY_MODAL_ID}
@@ -640,24 +739,34 @@ function AppContent({
 
                   <Separator />
 
-                  <PhotoGrid
-                    photos={store.pagePhotos}
-                    selectedIds={store.selectedIds}
-                    allSelected={store.allSelected}
-                    sortRule={store.sortRule}
-                    hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
-                    loading={store.loadingPhotos}
-                    loadingProgress={store.loadingProgress}
-                    onToggleSelect={store.toggleSelectPhoto}
-                    onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
-                    onVisibleIdsChange={handleVisibleIdsChange}
-                  />
+                  {isDuplicatesView ? (
+                    <DuplicateGroupList
+                      groups={visibleDuplicateGroups}
+                      selectedIds={store.selectedIds}
+                      albumTitleMap={albumTitleMap}
+                      onToggleSelect={store.toggleSelectPhoto}
+                      onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
+                    />
+                  ) : (
+                    <PhotoGrid
+                      photos={store.pagePhotos}
+                      selectedIds={store.selectedIds}
+                      allSelected={store.allSelected}
+                      sortRule={store.sortRule}
+                      hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
+                      loading={store.loadingPhotos}
+                      loadingProgress={store.loadingProgress}
+                      onToggleSelect={store.toggleSelectPhoto}
+                      onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
+                      onVisibleIdsChange={handleVisibleIdsChange}
+                    />
+                  )}
                 </Group>
 
                 <PhotoLightbox
                   open={lightboxState.open}
                   index={lightboxState.index}
-                  photos={store.pagePhotos}
+                  photos={lightboxPhotos}
                   selectedIds={store.selectedIds}
                   allSelected={store.allSelected}
                   albumTitleMap={albumTitleMap}
@@ -668,6 +777,14 @@ function AppContent({
 
                 <Group>
                   <Div className="mp-footer-actions">
+                    <Button
+                      mode="secondary"
+                      before={<Icon20CopyOutline />}
+                      disabled={isTaskBusy || store.allSelected}
+                      onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
+                    >
+                      {t('dupSearchBtn')}
+                    </Button>
                     <Button
                       mode="secondary"
                       before={<Icon28FavoriteOutline width={20} height={20} />}
@@ -853,6 +970,7 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
             <AppContent
               bridge={bridge}
               runtime={runtime}
+              capabilities={capabilities}
               bootPhase={bootPhase}
               bootError={bootError}
               authState={authState}
