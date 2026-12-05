@@ -354,15 +354,19 @@ body,
 .mp-lightbox-orig-link {
   border: none;
   background: transparent;
-  color: #8abef7;
-  font-weight: 600;
+  color: rgba(255, 255, 255, 0.72);
+  font-size: 12px;
+  font-weight: 400;
   cursor: pointer;
   padding: 0;
-  text-decoration: underline;
+  text-decoration: none;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.28);
+  transition: color 0.15s ease, border-color 0.15s ease;
 }
 
 .mp-lightbox-orig-link:hover {
-  color: #b4d8ff;
+  color: rgba(255, 255, 255, 0.95);
+  border-bottom-color: rgba(255, 255, 255, 0.65);
 }
 
 .mp-dup-groups {

@@ -29,7 +29,7 @@ export function WelcomeModal({ id, onClose, onOpenHelp }: WelcomeModalProps) {
       header={
         <ModalPageHeader
           after={
-            <PanelHeaderButton aria-label={t('close')} onClick={onClose}>
+            <PanelHeaderButton aria-label={t('close')} title={t('close')} onClick={onClose}>
               <Icon24Cancel />
             </PanelHeaderButton>
           }
@@ -52,7 +52,18 @@ export function WelcomeModal({ id, onClose, onOpenHelp }: WelcomeModalProps) {
           </Title>
           <Text style={{ marginBottom: 16 }}>{t('welcomeDesc')}</Text>
 
-          <ul style={{ textAlign: 'left', margin: '0 auto 20px', maxWidth: 460, paddingLeft: 20 }}>
+          <ul
+            style={{
+              textAlign: 'left',
+              margin: '0 auto 20px',
+              maxWidth: 460,
+              paddingLeft: 20,
+              display: 'flex',
+              flexDirection: 'column',
+              gap: 8,
+              lineHeight: '20px',
+            }}
+          >
             <li>{t('welcomeBulletMove')}</li>
             <li>{t('welcomeBulletSort')}</li>
             <li>{t('welcomeBulletDup')}</li>

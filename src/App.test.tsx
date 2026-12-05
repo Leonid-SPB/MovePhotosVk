@@ -78,7 +78,7 @@ describe('App Phase 4 & 5 workspace', () => {
     const zoomBtns = screen.getAllByRole('button', { name: 'Увеличить фото' });
     fireEvent.click(zoomBtns[0]!);
 
-    const origLinks = await screen.findAllByText('Оригинал фото (vk.ru)');
+    const origLinks = await screen.findAllByText('Оригинал фото');
     expect(origLinks.length).toBeGreaterThan(0);
 
     // Press Space inside Lightbox to toggle selection of photo 0
