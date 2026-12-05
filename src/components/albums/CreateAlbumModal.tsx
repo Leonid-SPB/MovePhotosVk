@@ -57,11 +57,12 @@ export function CreateAlbumModal({ id, onClose, onSubmit }: CreateAlbumModalProp
   return (
     <ModalPage
       id={id}
+      hideCloseButton
       onClose={handleClose}
       header={
         <ModalPageHeader
           after={
-            <PanelHeaderButton aria-label={t('close')} onClick={handleClose}>
+            <PanelHeaderButton aria-label={t('close')} title={t('close')} onClick={handleClose}>
               <Icon24Cancel />
             </PanelHeaderButton>
           }

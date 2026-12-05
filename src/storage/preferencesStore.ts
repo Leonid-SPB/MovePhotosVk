@@ -23,6 +23,7 @@ export const DEFAULT_PREFERENCES: UserPreferencesV1 = {
   duplicateKeepRule: 'highestRes',
   duplicateIncludeWallProfile: false,
   welcomed: false,
+  favoriteReminderDismissed: false,
   dismissedTips: {
     savedAlbumCount: 0,
     duplicatesCount: 0,
@@ -55,6 +56,7 @@ const UserPreferencesV1Schema = z.object({
     .catch('highestRes'),
   duplicateIncludeWallProfile: z.boolean().catch(false),
   welcomed: z.boolean().catch(false),
+  favoriteReminderDismissed: z.boolean().catch(false),
   dismissedTips: z
     .object({
       savedAlbumCount: z.number().int().nonnegative().catch(0),

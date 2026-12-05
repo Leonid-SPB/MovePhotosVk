@@ -27,11 +27,12 @@ export function HelpModal({ id, onClose, onOpenLink }: HelpModalProps) {
   return (
     <ModalPage
       id={id}
+      hideCloseButton
       onClose={onClose}
       header={
         <ModalPageHeader
           after={
-            <PanelHeaderButton aria-label={t('close')} onClick={onClose}>
+            <PanelHeaderButton aria-label={t('close')} title={t('close')} onClick={onClose}>
               <Icon24Cancel />
             </PanelHeaderButton>
           }

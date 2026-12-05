@@ -10,6 +10,7 @@ const mockLaunchParams: LaunchParams = {
   vkAppId: 54931713,
   vkPlatform: 'desktop_web',
   vkLanguage: 'ru',
+  isFavorite: false,
   isMockForced: true,
   isEmbeddedInVk: false,
 };
@@ -110,16 +111,11 @@ describe('App Phase 4 & 5 workspace', () => {
     });
   });
 
-  it('opens built-in Help modal and triggers VK Bridge Recommend and Share actions', async () => {
+  it('opens built-in Help modal, hides Recommend on desktop_web, and triggers Share action', async () => {
     const base = createMockVkBridge(100001);
     let sharedLink = '';
-    let recommended = false;
     const bridge = {
       ...base,
-      async recommend() {
-        recommended = true;
-        return true;
-      },
       async share(link: string) {
         sharedLink = link;
         return true;
@@ -132,12 +128,17 @@ describe('App Phase 4 & 5 workspace', () => {
     fireEvent.click(helpBtn);
     expect(await screen.findByText('Справка — Перенос Фото 4.0')).toBeInTheDocument();
 
-    fireEvent.click(screen.getAllByRole('button', { name: 'Закрыть' })[0]!);
-    fireEvent.click(screen.getByRole('button', { name: 'Рекомендовать' }));
+    // Verify modal renders only a single Close (X) button (no duplicate dismiss button)
+    const closeBtns = screen.getAllByRole('button', { name: 'Закрыть' });
+    expect(closeBtns.length).toBe(1);
+    fireEvent.click(closeBtns[0]!);
+
+    // Recommend button is hidden on desktop_web where VKWebAppRecommend is unsupported
+    expect(screen.queryByRole('button', { name: 'Рекомендовать' })).not.toBeInTheDocument();
+
     fireEvent.click(screen.getByRole('button', { name: 'Поделиться' }));
 
     await waitFor(() => {
-      expect(recommended).toBe(true);
       expect(sharedLink).toBe('https://vk.ru/app54931713');
     });
   });
@@ -197,29 +198,55 @@ describe('App Phase 4 & 5 workspace', () => {
     expect(clearBtn).toHaveAttribute('title');
   });
 
-  it('falls back to wall post box when VKWebAppRecommend is unsupported (e.g. desktop_web)', async () => {
+  it('shows Recommend on mobile WebView when supported and falls back to Share if VKWebAppRecommend rejects', async () => {
     const base = createMockVkBridge(100001);
-    let wallPostPayload: { message: string; attachments?: string } | null = null;
+    let sharedLink = '';
     const bridge = {
       ...base,
-      async supports(method: 'VKWebAppRecommend' | 'VKWebAppAddToFavorites' | 'VKWebAppShare' | 'VKWebAppShowWallPostBox') {
-        if (method === 'VKWebAppRecommend') return false;
+      async supports() {
         return true;
       },
-      async showWallPostBox(message: string, attachments?: string) {
-        wallPostPayload = { message, attachments };
+      async recommend() {
+        throw new Error('App is not in catalog');
+      },
+      async share(link: string) {
+        sharedLink = link;
         return true;
       },
     };
 
-    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+    render(
+      <App
+        bridgeOverride={bridge}
+        launchParamsOverride={{ ...mockLaunchParams, vkPlatform: 'mobile_android' }}
+      />,
+    );
 
     const recommendBtn = await screen.findByRole('button', { name: 'Рекомендовать' });
     fireEvent.click(recommendBtn);
 
     await waitFor(() => {
-      expect(wallPostPayload).not.toBeNull();
-      expect(wallPostPayload?.attachments).toBe('https://vk.ru/app54931713');
+      expect(sharedLink).toBe('https://vk.ru/app54931713');
+    });
+  });
+
+  it('shows next-visit bookmark reminder when welcomed and not yet in favorites, and hides it after bookmarking', async () => {
+    const base = createMockVkBridge(100001);
+    await base.storageSet(
+      'mp4_prefs_v1',
+      JSON.stringify({ version: 1, welcomed: true, favoriteReminderDismissed: false }),
+    );
+
+    render(<App bridgeOverride={base} launchParamsOverride={mockLaunchParams} />);
+
+    expect(await screen.findByText('Добавьте приложение в избранное')).toBeInTheDocument();
+
+    // Clicking "В избранное" in the reminder banner bookmarks the app and hides the reminder
+    const favBtns = screen.getAllByRole('button', { name: 'В избранное' });
+    fireEvent.click(favBtns[0]!);
+
+    await waitFor(() => {
+      expect(screen.queryByText('Добавьте приложение в избранное')).not.toBeInTheDocument();
     });
   });
 });

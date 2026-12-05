@@ -60,7 +60,7 @@ export function PhotoGrid({
         onVisibleIdsChange(Array.from(visibleSet));
       },
       {
-        rootMargin: '-72px 0px -68px 0px',
+        rootMargin: '-122px 0px -58px 0px',
         threshold: 0.25,
       },
     );

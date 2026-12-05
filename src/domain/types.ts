@@ -58,6 +58,7 @@ export interface UserPreferencesV1 {
   duplicateKeepRule: DuplicateKeepRule;
   duplicateIncludeWallProfile: boolean;
   welcomed: boolean;
+  favoriteReminderDismissed: boolean;
   dismissedTips: {
     savedAlbumCount: number;
     duplicatesCount: number;

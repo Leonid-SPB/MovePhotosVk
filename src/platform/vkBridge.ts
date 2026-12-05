@@ -23,7 +23,6 @@ export type BridgeSupportedMethod =
   | 'VKWebAppRecommend'
   | 'VKWebAppAddToFavorites'
   | 'VKWebAppShare'
-  | 'VKWebAppShowWallPostBox'
   | 'VKWebAppResizeWindow';
 
 const DESKTOP_IFRAME_MIN_HEIGHT = 600;
@@ -50,7 +49,6 @@ export interface VkBridgeAdapter {
   resizeWindow(width: number, height: number): Promise<void>;
   addToFavorites(): Promise<boolean>;
   recommend(): Promise<boolean>;
-  showWallPostBox(message: string, attachments?: string): Promise<boolean>;
   share(link: string): Promise<boolean>;
   openLink(url: string): void;
 }
@@ -151,14 +149,6 @@ function createRealVkBridge(): VkBridgeAdapter {
     async recommend(): Promise<boolean> {
       const res = await vkBridge.send('VKWebAppRecommend');
       return Boolean(res.result);
-    },
-
-    async showWallPostBox(message: string, attachments?: string): Promise<boolean> {
-      const res = await vkBridge.send(
-        'VKWebAppShowWallPostBox',
-        attachments ? { message, attachments } : { message },
-      );
-      return Boolean(res.post_id);
     },
 
     async share(link: string): Promise<boolean> {

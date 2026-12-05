@@ -338,10 +338,6 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
       return true;
     },
 
-    async showWallPostBox(): Promise<boolean> {
-      return true;
-    },
-
     async share(): Promise<boolean> {
       return true;
     },

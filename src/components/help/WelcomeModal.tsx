@@ -1,6 +1,7 @@
 import {
   Button,
   Div,
+  Footnote,
   Group,
   ModalPage,
   ModalPageHeader,
@@ -8,23 +9,32 @@ import {
   Text,
   Title,
 } from '@vkontakte/vkui';
-import { Icon24Cancel } from '@vkontakte/icons';
+import { Icon24Cancel, Icon28FavoriteOutline } from '@vkontakte/icons';
 import { useI18n } from '../../i18n';
 
 export const WELCOME_MODAL_ID = 'welcome-modal';
 
 interface WelcomeModalProps {
   id: string;
+  favoriteAdded: boolean;
+  onAddToFavorites: () => void;
   onClose: () => void;
   onOpenHelp: () => void;
 }
 
-export function WelcomeModal({ id, onClose, onOpenHelp }: WelcomeModalProps) {
+export function WelcomeModal({
+  id,
+  favoriteAdded,
+  onAddToFavorites,
+  onClose,
+  onOpenHelp,
+}: WelcomeModalProps) {
   const { t } = useI18n();
 
   return (
     <ModalPage
       id={id}
+      hideCloseButton
       onClose={onClose}
       header={
         <ModalPageHeader
@@ -55,7 +65,7 @@ export function WelcomeModal({ id, onClose, onOpenHelp }: WelcomeModalProps) {
           <ul
             style={{
               textAlign: 'left',
-              margin: '0 auto 20px',
+              margin: '0 auto 14px',
               maxWidth: 460,
               paddingLeft: 20,
               display: 'flex',
@@ -70,6 +80,10 @@ export function WelcomeModal({ id, onClose, onOpenHelp }: WelcomeModalProps) {
             <li>{t('welcomeBulletReliable')}</li>
           </ul>
 
+          <Footnote style={{ margin: '0 auto 18px', maxWidth: 440, opacity: 0.85 }}>
+            {t('welcomeBookmarkTip')}
+          </Footnote>
+
           <div className="mp-footer-actions">
             <Button size="m" onClick={onClose}>
               {t('welcomeStartBtn')}
@@ -77,6 +91,16 @@ export function WelcomeModal({ id, onClose, onOpenHelp }: WelcomeModalProps) {
             <Button
               size="m"
               mode="secondary"
+              before={<Icon28FavoriteOutline width={20} height={20} />}
+              disabled={favoriteAdded}
+              title={t('tooltipFavorites')}
+              onClick={onAddToFavorites}
+            >
+              {favoriteAdded ? t('actionFavoritesAdded') : t('actionFavorites')}
+            </Button>
+            <Button
+              size="m"
+              mode="outline"
               onClick={() => {
                 onClose();
                 onOpenHelp();

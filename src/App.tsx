@@ -4,11 +4,12 @@ import {
   AppRoot,
   Banner,
   Button,
+  ButtonGroup,
   ConfigProvider,
   Counter,
   Div,
   FixedLayout,
-  Footer,
+  Footnote,
   Group,
   ModalRoot,
   Panel,
@@ -157,6 +158,7 @@ interface AppContentProps {
   bridge: VkBridgeAdapter;
   runtime: AppRuntime | null;
   capabilities: RuntimeCapabilities;
+  initialIsFavorite: boolean;
   bootPhase: BootPhase;
   bootError: string | null;
   authState: AuthState | null;
@@ -167,13 +169,16 @@ function AppContent({
   bridge,
   runtime,
   capabilities,
+  initialIsFavorite,
   bootPhase,
   bootError,
   authState,
   onRetryBoot,
 }: AppContentProps) {
   const { language, setLanguage, t } = useI18n();
-  const [favoriteAdded, setFavoriteAdded] = useState(false);
+  const [favoriteAdded, setFavoriteAdded] = useState(initialIsFavorite);
+  const [canRecommend, setCanRecommend] = useState(false);
+  const [welcomeShownThisSession, setWelcomeShownThisSession] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{ open: boolean; index: number }>({
     open: false,
@@ -195,9 +200,27 @@ function AppContent({
     }
     if (!bridge.isMock && !store.preferences.welcomed && !welcomeTriggeredRef.current) {
       welcomeTriggeredRef.current = true;
+      setWelcomeShownThisSession(true);
       setActiveModal(WELCOME_MODAL_ID);
     }
   }, [bootPhase, runtime, bridge.isMock, store.preferences.language, store.preferences.welcomed, setLanguage]);
+
+  // Enable native Recommend action only on VK mobile clients that support VKWebAppRecommend
+  useEffect(() => {
+    if (bootPhase !== 'ready' || !capabilities.isMobileWebView) {
+      setCanRecommend(false);
+      return;
+    }
+    let cancelled = false;
+    void bridge.supports('VKWebAppRecommend').then((supported) => {
+      if (!cancelled) {
+        setCanRecommend(supported);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [bootPhase, capabilities.isMobileWebView, bridge]);
 
   const handleToggleLanguage = useCallback(() => {
     const nextLang = language === 'ru' ? 'en' : 'ru';
@@ -279,29 +302,13 @@ function AppContent({
 
   const handleRecommend = useCallback(async () => {
     try {
-      const supportsRecommend = await bridge.supports('VKWebAppRecommend');
-      if (supportsRecommend) {
-        const ok = await bridge.recommend();
-        if (ok) return;
-      }
+      const ok = await bridge.recommend();
+      if (ok) return;
     } catch (err) {
       if (isUserCancelledBridgeError(err)) return;
     }
 
-    // Fallback on Desktop Web or platforms where VKWebAppRecommend is unavailable
-    try {
-      const supportsWallPost = await bridge.supports('VKWebAppShowWallPostBox');
-      if (supportsWallPost) {
-        const posted = await bridge.showWallPostBox(
-          t('recommendWallPostText'),
-          APP_CONFIG.APP_URL,
-        );
-        if (posted) return;
-      }
-    } catch (err) {
-      if (isUserCancelledBridgeError(err)) return;
-    }
-
+    // Fallback to VKWebAppShare if VKWebAppRecommend is unavailable (e.g., before catalog approval)
     try {
       const shared = await bridge.share(APP_CONFIG.APP_URL);
       if (shared) return;
@@ -662,6 +669,8 @@ function AppContent({
       />
       <WelcomeModal
         id={WELCOME_MODAL_ID}
+        favoriteAdded={favoriteAdded}
+        onAddToFavorites={() => void handleAddToFavorites()}
         onClose={() => {
           setActiveModal(null);
           if (runtime) void store.markWelcomed(runtime);
@@ -725,21 +734,6 @@ function AppContent({
                   )}
                 </div>
               }
-              after={
-                bootPhase === 'ready' ? (
-                  <PanelHeaderButton
-                    aria-label={t('dupSearchBtn')}
-                    title={t('tooltipDupSearch')}
-                    disabled={isTaskBusy || store.allSelected}
-                    onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
-                  >
-                    <span className="mp-header-actions">
-                      <Icon20CopyOutline />
-                      <span className="mp-header-dup-label">{t('dupSearchBtn')}</span>
-                    </span>
-                  </PanelHeaderButton>
-                ) : undefined
-              }
             >
               <span className="mp-app-title">{t('appTitle')}</span>
             </PanelHeader>
@@ -781,6 +775,36 @@ function AppContent({
                     <Banner title={t('authGroupsFallback')} />
                   </Group>
                 )}
+
+                {store.preferences.welcomed &&
+                  !favoriteAdded &&
+                  !store.preferences.favoriteReminderDismissed &&
+                  !welcomeShownThisSession && (
+                    <Group>
+                      <Banner
+                        title={t('bookmarkReminderTitle')}
+                        subtitle={t('bookmarkReminderDesc')}
+                        actions={
+                          <ButtonGroup mode="horizontal" gap="s">
+                            <Button
+                              size="s"
+                              before={<Icon28FavoriteOutline width={18} height={18} />}
+                              onClick={() => void handleAddToFavorites()}
+                            >
+                              {t('actionFavorites')}
+                            </Button>
+                            <Button
+                              size="s"
+                              mode="secondary"
+                              onClick={() => void store.dismissFavoriteReminder(runtime)}
+                            >
+                              {t('bookmarkReminderDismiss')}
+                            </Button>
+                          </ButtonGroup>
+                        }
+                      />
+                    </Group>
+                  )}
 
                 {!isTaskBusy && checkpoints.length > 0 && (
                   <ResumeCheckpointBanner
@@ -862,10 +886,10 @@ function AppContent({
                       />
                     </Div>
 
-                    {store.pagesCount > 0 && (
-                      <>
-                        <Separator />
-                        <Div>
+                    <Separator />
+                    <Div>
+                      <div className="mp-toolbar-row">
+                        {store.pagesCount > 0 ? (
                           <PaginationBar
                             currentPage={store.currentPage}
                             pagesCount={store.pagesCount}
@@ -874,9 +898,21 @@ function AppContent({
                             onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
                             onRefreshPage={() => void store.refreshCurrentPage(runtime)}
                           />
-                        </Div>
-                      </>
-                    )}
+                        ) : (
+                          <div />
+                        )}
+                        <Button
+                          size="s"
+                          mode="secondary"
+                          title={t('tooltipDupSearch')}
+                          before={<Icon20CopyOutline />}
+                          disabled={isTaskBusy || store.allSelected}
+                          onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
+                        >
+                          {t('dupSearchBtn')}
+                        </Button>
+                      </div>
+                    </Div>
                   </div>
 
                   <div className="mp-gallery-body">
@@ -918,46 +954,49 @@ function AppContent({
                 />
 
                 <Group>
-                  <Div className="mp-footer-actions">
-                    <Button
-                      mode="secondary"
-                      title={t('tooltipFavorites')}
-                      before={<Icon28FavoriteOutline width={20} height={20} />}
-                      disabled={favoriteAdded}
-                      onClick={() => void handleAddToFavorites()}
-                    >
-                      {t('actionFavorites')}
-                    </Button>
-                    <Button
-                      mode="secondary"
-                      title={t('tooltipRecommend')}
-                      before={<Icon20LikeOutline />}
-                      onClick={() => void handleRecommend()}
-                    >
-                      {t('actionRecommend')}
-                    </Button>
-                    <Button
-                      mode="secondary"
-                      title={t('tooltipShare')}
-                      before={<Icon20ShareOutline />}
-                      onClick={() => void handleShare()}
-                    >
-                      {t('actionShare')}
-                    </Button>
-                    <Button
-                      mode="outline"
-                      title={t('tooltipSupport')}
-                      before={<Icon28HelpOutline width={20} height={20} />}
-                      onClick={handleOpenSupport}
-                    >
-                      {t('actionSupport')}
-                    </Button>
+                  <Div className="mp-footer-card">
+                    <div className="mp-footer-actions">
+                      <Button
+                        mode="secondary"
+                        title={t('tooltipFavorites')}
+                        before={<Icon28FavoriteOutline width={20} height={20} />}
+                        disabled={favoriteAdded}
+                        onClick={() => void handleAddToFavorites()}
+                      >
+                        {favoriteAdded ? t('actionFavoritesAdded') : t('actionFavorites')}
+                      </Button>
+                      {canRecommend && (
+                        <Button
+                          mode="secondary"
+                          title={t('tooltipRecommend')}
+                          before={<Icon20LikeOutline />}
+                          onClick={() => void handleRecommend()}
+                        >
+                          {t('actionRecommend')}
+                        </Button>
+                      )}
+                      <Button
+                        mode="secondary"
+                        title={t('tooltipShare')}
+                        before={<Icon20ShareOutline />}
+                        onClick={() => void handleShare()}
+                      >
+                        {t('actionShare')}
+                      </Button>
+                      <Button
+                        mode="outline"
+                        title={t('tooltipSupport')}
+                        before={<Icon28HelpOutline width={20} height={20} />}
+                        onClick={handleOpenSupport}
+                      >
+                        {t('actionSupport')}
+                      </Button>
+                    </div>
+                    <Footnote className="mp-footer-version">
+                      {t('footerCopy')} · v{APP_CONFIG.APP_VERSION}
+                    </Footnote>
                   </Div>
                 </Group>
-
-                <Footer>
-                  {t('footerCopy')} · v{APP_CONFIG.APP_VERSION}
-                </Footer>
 
                 <div className="mp-sticky-bottom-spacer" />
 
@@ -1136,6 +1175,7 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
               bridge={bridge}
               runtime={runtime}
               capabilities={capabilities}
+              initialIsFavorite={launchParams.isFavorite}
               bootPhase={bootPhase}
               bootError={bootError}
               authState={authState}

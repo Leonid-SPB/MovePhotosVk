@@ -13,6 +13,7 @@ export interface LaunchParams {
   vkAppId: number | null;
   vkPlatform: VkPlatform;
   vkLanguage: string | null;
+  isFavorite: boolean;
   isMockForced: boolean;
   isEmbeddedInVk: boolean;
 }
@@ -45,6 +46,7 @@ export function parseLaunchParams(search: string = window.location.search): Laun
     : 'unknown';
   const rawLang = params.get('vk_language')?.trim() ?? '';
   const vkLanguage = /^[a-zA-Z]{2,5}([-_][a-zA-Z]{2,5})?$/.test(rawLang) ? rawLang : null;
+  const isFavorite = params.get('vk_is_favorite') === '1';
   const isMockForced = params.get('mock') === '1';
   const isEmbeddedInVk = vkUserId !== null || vkAppId !== null || vkPlatform !== 'unknown';
 
@@ -53,6 +55,7 @@ export function parseLaunchParams(search: string = window.location.search): Laun
     vkAppId,
     vkPlatform,
     vkLanguage,
+    isFavorite,
     isMockForced,
     isEmbeddedInVk,
   };

@@ -103,6 +103,7 @@ interface WorkspaceState {
     },
   ) => Promise<void>;
   markWelcomed: (runtime: AppRuntime) => Promise<void>;
+  dismissFavoriteReminder: (runtime: AppRuntime) => Promise<void>;
   setLanguagePreference: (runtime: AppRuntime, lang: 'ru' | 'en') => Promise<void>;
 
   setSortRule: (runtime: AppRuntime, rule: SortRule) => Promise<void>;
@@ -743,6 +744,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       if (get().preferences.welcomed) return;
       const prefs = await runtime.preferencesStore.patch(get().preferences, {
         welcomed: true,
+      });
+      set({ preferences: prefs });
+    },
+
+    async dismissFavoriteReminder(runtime) {
+      const prefs = await runtime.preferencesStore.patch(get().preferences, {
+        favoriteReminderDismissed: true,
       });
       set({ preferences: prefs });
     },
