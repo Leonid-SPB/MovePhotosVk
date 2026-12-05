@@ -68,7 +68,12 @@ export function OwnerAndAlbumBar({
           <NativeSelect
             title={t('tooltipOwnerSelect')}
             slotProps={{
-              select: { 'aria-label': t('ownerLabel'), title: t('tooltipOwnerSelect') },
+              select: {
+                id: 'mp-owner-select',
+                name: 'ownerId',
+                'aria-label': t('ownerLabel'),
+                title: t('tooltipOwnerSelect'),
+              },
             }}
             value={String(ownerId)}
             disabled={disabled}
@@ -106,7 +111,12 @@ export function OwnerAndAlbumBar({
             <NativeSelect
               title={t('tooltipSrcAlbum')}
               slotProps={{
-                select: { 'aria-label': t('srcAlbumLabel'), title: t('tooltipSrcAlbum') },
+                select: {
+                  id: 'mp-src-album-select',
+                  name: 'srcAlbum',
+                  'aria-label': t('srcAlbumLabel'),
+                  title: t('tooltipSrcAlbum'),
+                },
               }}
               value={srcValue}
               disabled={disabled}
@@ -134,7 +144,12 @@ export function OwnerAndAlbumBar({
               <NativeSelect
                 title={t('tooltipDstAlbum')}
                 slotProps={{
-                  select: { 'aria-label': t('dstAlbumLabel'), title: t('tooltipDstAlbum') },
+                  select: {
+                    id: 'mp-dst-album-select',
+                    name: 'dstAlbum',
+                    'aria-label': t('dstAlbumLabel'),
+                    title: t('tooltipDstAlbum'),
+                  },
                 }}
                 value={dstValue}
                 disabled={disabled}

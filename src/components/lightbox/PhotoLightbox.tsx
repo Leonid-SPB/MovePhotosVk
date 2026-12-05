@@ -86,13 +86,25 @@ export function PhotoLightbox({
 
   return (
     <Lightbox
+      className="mp-lightbox"
       open={open}
       close={onClose}
       index={index}
       slides={slides}
       plugins={[Zoom, Slideshow]}
+      zoom={{ maxZoomPixelRatio: 3, scrollToZoom: true }}
       slideshow={{ delay: 5000 }}
       carousel={{ finite: true }}
+      controller={{ closeOnBackdropClick: true }}
+      labels={{
+        Previous: t('lightboxPrev'),
+        Next: t('lightboxNext'),
+        Close: t('close'),
+        Play: t('lightboxPlay'),
+        Pause: t('lightboxPause'),
+        'Zoom in': t('lightboxZoomIn'),
+        'Zoom out': t('lightboxZoomOut'),
+      }}
       on={{
         view: ({ index: nextIdx }) => setCurrentIdx(nextIdx),
       }}
@@ -135,6 +147,7 @@ export function PhotoLightbox({
                 <button
                   type="button"
                   className="mp-lightbox-orig-link"
+                  title={t('lightboxOpenOriginal')}
                   onClick={() => onOpenOriginalLink(originalUrl)}
                 >
                   {t('lightboxOpenOriginal')}

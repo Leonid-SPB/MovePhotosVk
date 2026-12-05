@@ -47,9 +47,9 @@ describe('PhotoCard preview fallback', () => {
 
     // All candidate URLs fail -> renders structured fallback placeholder instead of logo150.png
     fireEvent.error(img2);
-    expect(screen.getByText('Нет превью')).toBeInTheDocument();
+    expect(screen.getByText('Изображение недоступно')).toBeInTheDocument();
     expect(screen.getByText('#4242')).toBeInTheDocument();
-    expect(screen.queryByRole('img', { name: 'Нет превью' })).toBeInTheDocument();
+    expect(screen.queryByRole('img', { name: 'Изображение недоступно' })).toBeInTheDocument();
   });
 
   it('renders fallback placeholder immediately when photo has no sizes', () => {
@@ -67,7 +67,7 @@ describe('PhotoCard preview fallback', () => {
       </I18nProvider>,
     );
 
-    expect(screen.getByText('No preview')).toBeInTheDocument();
+    expect(screen.getByText('Image unavailable')).toBeInTheDocument();
     expect(screen.getByText('#4242')).toBeInTheDocument();
   });
 });

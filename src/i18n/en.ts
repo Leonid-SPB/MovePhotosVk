@@ -107,7 +107,7 @@ export const en: Record<TranslationKey, string> = {
   emptyAlbumDesc: 'This album has no photos or all items are hidden by active filters.',
   zoomPhotoLabel: 'Zoom photo',
   selectPhotoLabel: 'Select photo',
-  photoPreviewUnavailable: 'No preview',
+  photoPreviewUnavailable: 'Image unavailable',
   photoCardHint: 'Click to select photo, Shift+click to select a range',
 
   // Lightbox
@@ -117,6 +117,12 @@ export const en: Record<TranslationKey, string> = {
   lightboxPhotoCounter: 'Photo',
   lightboxOpenOriginal: 'Original on vk.ru',
   lightboxAlbum: 'Album',
+  lightboxPrev: 'Previous photo',
+  lightboxNext: 'Next photo',
+  lightboxPlay: 'Play slideshow',
+  lightboxPause: 'Pause slideshow',
+  lightboxZoomIn: 'Zoom in',
+  lightboxZoomOut: 'Zoom out',
 
   // Tasks, Progress, Resume & Undo
   taskStatusRunning: 'Running',

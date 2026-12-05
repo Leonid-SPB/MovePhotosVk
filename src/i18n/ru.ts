@@ -105,7 +105,7 @@ export const ru = {
   emptyAlbumDesc: 'В этом альбоме нет фотографий или они скрыты активными фильтрами.',
   zoomPhotoLabel: 'Увеличить фото',
   selectPhotoLabel: 'Выбрать фото',
-  photoPreviewUnavailable: 'Нет превью',
+  photoPreviewUnavailable: 'Изображение недоступно',
   photoCardHint: 'Клик — выбрать фото, Shift+клик — выделить диапазон',
 
   // Lightbox
@@ -115,6 +115,12 @@ export const ru = {
   lightboxPhotoCounter: 'Фото',
   lightboxOpenOriginal: 'Оригинал фото (vk.ru)',
   lightboxAlbum: 'Альбом',
+  lightboxPrev: 'Предыдущее фото',
+  lightboxNext: 'Следующее фото',
+  lightboxPlay: 'Слайд-шоу',
+  lightboxPause: 'Пауза слайд-шоу',
+  lightboxZoomIn: 'Увеличить',
+  lightboxZoomOut: 'Уменьшить',
 
   // Tasks, Progress, Resume & Undo
   taskStatusRunning: 'Выполняется',

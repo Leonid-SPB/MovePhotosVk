@@ -119,7 +119,14 @@ export function PaginationBar({
       <div className="mp-page-select">
         <NativeSelect
           title={t('tooltipPageSelect')}
-          slotProps={{ select: { 'aria-label': t('pageLabel'), title: t('tooltipPageSelect') } }}
+          slotProps={{
+            select: {
+              id: 'mp-page-select',
+              name: 'page',
+              'aria-label': t('pageLabel'),
+              title: t('tooltipPageSelect'),
+            },
+          }}
           value={String(displayedPage)}
           disabled={disabled || pagesCount <= 1}
           onChange={(e) => onGoToPage(Number(e.target.value))}
