@@ -59,7 +59,10 @@ export function PhotoGrid({
         }
         onVisibleIdsChange(Array.from(visibleSet));
       },
-      { threshold: 0.25 },
+      {
+        rootMargin: '-72px 0px -68px 0px',
+        threshold: 0.25,
+      },
     );
 
     observerRef.current = observer;
@@ -90,37 +93,43 @@ export function PhotoGrid({
 
   if (loading) {
     return (
-      <Div style={{ textAlign: 'center', padding: '48px 16px' }}>
-        <Spinner size="l" />
-        <Text style={{ marginTop: 12 }}>
-          {t('loadingPhotos')}
-          {loadingProgress && loadingProgress.total > 0
-            ? ` (${loadingProgress.loaded} / ${loadingProgress.total})`
-            : ''}
-        </Text>
-      </Div>
+      <div className="mp-gallery-placeholder">
+        <Div style={{ textAlign: 'center', padding: '48px 16px' }}>
+          <Spinner size="l" />
+          <Text style={{ marginTop: 12 }}>
+            {t('loadingPhotos')}
+            {loadingProgress && loadingProgress.total > 0
+              ? ` (${loadingProgress.loaded} / ${loadingProgress.total})`
+              : ''}
+          </Text>
+        </Div>
+      </div>
     );
   }
 
   if (!hasSourceAlbum) {
     return (
-      <Placeholder
-        icon={<Icon28PictureOutline width={56} height={56} />}
-        title={t('emptyNoAlbumTitle')}
-      >
-        {t('emptyNoAlbumDesc')}
-      </Placeholder>
+      <div className="mp-gallery-placeholder">
+        <Placeholder
+          icon={<Icon28PictureOutline width={56} height={56} />}
+          title={t('emptyNoAlbumTitle')}
+        >
+          {t('emptyNoAlbumDesc')}
+        </Placeholder>
+      </div>
     );
   }
 
   if (photos.length === 0) {
     return (
-      <Placeholder
-        icon={<Icon28PictureOutline width={56} height={56} />}
-        title={t('emptyAlbumTitle')}
-      >
-        {t('emptyAlbumDesc')}
-      </Placeholder>
+      <div className="mp-gallery-placeholder">
+        <Placeholder
+          icon={<Icon28PictureOutline width={56} height={56} />}
+          title={t('emptyAlbumTitle')}
+        >
+          {t('emptyAlbumDesc')}
+        </Placeholder>
+      </div>
     );
   }
 

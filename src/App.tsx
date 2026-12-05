@@ -77,6 +77,7 @@ import {
 } from './platform/capabilities';
 import { parseLaunchParams, type LaunchParams } from './platform/launchParams';
 import {
+  computeDesktopIframeHeight,
   createVkBridgeAdapter,
   type AppearanceType,
   type VkBridgeAdapter,
@@ -684,6 +685,7 @@ function AppContent({
         <View activePanel="main">
           <Panel id="main">
             <PanelHeader
+              fixed={false}
               before={
                 <div className="mp-header-actions">
                   <PanelHeaderButton
@@ -722,6 +724,21 @@ function AppContent({
                     </>
                   )}
                 </div>
+              }
+              after={
+                bootPhase === 'ready' ? (
+                  <PanelHeaderButton
+                    aria-label={t('dupSearchBtn')}
+                    title={t('tooltipDupSearch')}
+                    disabled={isTaskBusy || store.allSelected}
+                    onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
+                  >
+                    <span className="mp-header-actions">
+                      <Icon20CopyOutline />
+                      <span className="mp-header-dup-label">{t('dupSearchBtn')}</span>
+                    </span>
+                  </PanelHeaderButton>
+                ) : undefined
               }
             >
               <span className="mp-app-title">{t('appTitle')}</span>
@@ -825,65 +842,67 @@ function AppContent({
                   onRefreshAlbums={() => void store.refreshAlbums(runtime)}
                 />
 
-                <Group>
-                  <Div>
-                    <SelectionToolbar
-                      pageTotal={store.pagePhotos.length}
-                      totalAlbumCount={store.totalPhotosCount}
-                      selectedCount={store.selectedIds.length}
-                      allSelected={store.allSelected}
-                      isDuplicatesView={isDuplicatesView}
-                      activeFiltersCount={activeFiltersCount}
-                      hasCustomSort={store.sortRule !== 'byOrder' || store.reverseOrder}
-                      disabled={store.loadingPhotos || isTaskBusy}
-                      onToggleAll={store.toggleSelectAll}
-                      onTogglePage={store.toggleSelectPage}
-                      onToggleVisible={handleToggleVisible}
-                      onClearSelection={store.clearSelection}
-                      onOpenFilterSort={() => setActiveModal(FILTER_SORT_MODAL_ID)}
-                    />
-                  </Div>
+                <Group className="mp-gallery-group">
+                  <div className="mp-sticky-controls">
+                    <Div>
+                      <SelectionToolbar
+                        pageTotal={store.pagePhotos.length}
+                        totalAlbumCount={store.totalPhotosCount}
+                        selectedCount={store.selectedIds.length}
+                        allSelected={store.allSelected}
+                        isDuplicatesView={isDuplicatesView}
+                        activeFiltersCount={activeFiltersCount}
+                        hasCustomSort={store.sortRule !== 'byOrder' || store.reverseOrder}
+                        disabled={store.loadingPhotos || isTaskBusy}
+                        onToggleAll={store.toggleSelectAll}
+                        onTogglePage={store.toggleSelectPage}
+                        onToggleVisible={handleToggleVisible}
+                        onClearSelection={store.clearSelection}
+                        onOpenFilterSort={() => setActiveModal(FILTER_SORT_MODAL_ID)}
+                      />
+                    </Div>
 
-                  {store.pagesCount > 0 && (
-                    <>
-                      <Separator />
-                      <Div>
-                        <PaginationBar
-                          currentPage={store.currentPage}
-                          pagesCount={store.pagesCount}
-                          dirtyPage={store.dirtyPage}
-                          disabled={store.loadingPhotos || store.allSelected || isTaskBusy}
-                          onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
-                          onRefreshPage={() => void store.refreshCurrentPage(runtime)}
-                        />
-                      </Div>
-                    </>
-                  )}
+                    {store.pagesCount > 0 && (
+                      <>
+                        <Separator />
+                        <Div>
+                          <PaginationBar
+                            currentPage={store.currentPage}
+                            pagesCount={store.pagesCount}
+                            dirtyPage={store.dirtyPage}
+                            disabled={store.loadingPhotos || store.allSelected || isTaskBusy}
+                            onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
+                            onRefreshPage={() => void store.refreshCurrentPage(runtime)}
+                          />
+                        </Div>
+                      </>
+                    )}
+                  </div>
 
-                  <Separator />
-
-                  {isDuplicatesView ? (
-                    <DuplicateGroupList
-                      groups={visibleDuplicateGroups}
-                      selectedIds={store.selectedIds}
-                      albumTitleMap={albumTitleMap}
-                      onToggleSelect={store.toggleSelectPhoto}
-                      onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
-                    />
-                  ) : (
-                    <PhotoGrid
-                      photos={store.pagePhotos}
-                      selectedIds={store.selectedIds}
-                      allSelected={store.allSelected}
-                      sortRule={store.sortRule}
-                      hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
-                      loading={store.loadingPhotos}
-                      loadingProgress={store.loadingProgress}
-                      onToggleSelect={store.toggleSelectPhoto}
-                      onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
-                      onVisibleIdsChange={handleVisibleIdsChange}
-                    />
-                  )}
+                  <div className="mp-gallery-body">
+                    {isDuplicatesView ? (
+                      <DuplicateGroupList
+                        groups={visibleDuplicateGroups}
+                        selectedIds={store.selectedIds}
+                        albumTitleMap={albumTitleMap}
+                        onToggleSelect={store.toggleSelectPhoto}
+                        onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
+                      />
+                    ) : (
+                      <PhotoGrid
+                        photos={store.pagePhotos}
+                        selectedIds={store.selectedIds}
+                        allSelected={store.allSelected}
+                        sortRule={store.sortRule}
+                        hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
+                        loading={store.loadingPhotos}
+                        loadingProgress={store.loadingProgress}
+                        onToggleSelect={store.toggleSelectPhoto}
+                        onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
+                        onVisibleIdsChange={handleVisibleIdsChange}
+                      />
+                    )}
+                  </div>
                 </Group>
 
                 <PhotoLightbox
@@ -900,15 +919,6 @@ function AppContent({
 
                 <Group>
                   <Div className="mp-footer-actions">
-                    <Button
-                      mode="secondary"
-                      title={t('tooltipDupSearch')}
-                      before={<Icon20CopyOutline />}
-                      disabled={isTaskBusy || store.allSelected}
-                      onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
-                    >
-                      {t('dupSearchBtn')}
-                    </Button>
                     <Button
                       mode="secondary"
                       title={t('tooltipFavorites')}
@@ -1031,6 +1041,12 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
         await bridge.init();
         if (cancelled) return;
 
+        if (!bridge.isMock && launchParams.vkPlatform === 'desktop_web') {
+          const availHeight =
+            typeof window !== 'undefined' && window.screen ? window.screen.availHeight : 1000;
+          void bridge.resizeWindow(1000, computeDesktopIframeHeight(availHeight));
+        }
+
         setBootPhase('auth');
         let tokenResult;
         let hasGroupsScope = true;
@@ -1095,7 +1111,13 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
       cancelled = true;
       createdRuntime?.dispose();
     };
-  }, [bridge, bootNonce, capabilities.isMobileWebView, launchParams.vkUserId]);
+  }, [
+    bridge,
+    bootNonce,
+    capabilities.isMobileWebView,
+    launchParams.vkPlatform,
+    launchParams.vkUserId,
+  ]);
 
   const handleRetryBoot = useCallback(() => {
     setBootNonce((n) => n + 1);

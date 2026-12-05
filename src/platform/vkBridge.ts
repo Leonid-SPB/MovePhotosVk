@@ -23,7 +23,20 @@ export type BridgeSupportedMethod =
   | 'VKWebAppRecommend'
   | 'VKWebAppAddToFavorites'
   | 'VKWebAppShare'
-  | 'VKWebAppShowWallPostBox';
+  | 'VKWebAppShowWallPostBox'
+  | 'VKWebAppResizeWindow';
+
+const DESKTOP_IFRAME_MIN_HEIGHT = 600;
+const DESKTOP_IFRAME_MAX_HEIGHT = 920;
+const DESKTOP_CHROME_OVERHEAD_PX = 230;
+
+export function computeDesktopIframeHeight(screenAvailHeight: number): number {
+  if (!Number.isFinite(screenAvailHeight) || screenAvailHeight <= 0) {
+    return 800;
+  }
+  const ideal = Math.round(screenAvailHeight - DESKTOP_CHROME_OVERHEAD_PX);
+  return Math.max(DESKTOP_IFRAME_MIN_HEIGHT, Math.min(DESKTOP_IFRAME_MAX_HEIGHT, ideal));
+}
 
 export interface VkBridgeAdapter {
   readonly isMock: boolean;
@@ -34,6 +47,7 @@ export interface VkBridgeAdapter {
   storageSet(key: string, value: string): Promise<void>;
   subscribeConfig(listener: (cfg: VkConfigUpdate) => void): () => void;
   supports(method: BridgeSupportedMethod): Promise<boolean>;
+  resizeWindow(width: number, height: number): Promise<void>;
   addToFavorites(): Promise<boolean>;
   recommend(): Promise<boolean>;
   showWallPostBox(message: string, attachments?: string): Promise<boolean>;
@@ -116,6 +130,16 @@ function createRealVkBridge(): VkBridgeAdapter {
         return await vkBridge.supportsAsync(method);
       } catch {
         return false;
+      }
+    },
+
+    async resizeWindow(width: number, height: number): Promise<void> {
+      try {
+        const supported = await vkBridge.supportsAsync('VKWebAppResizeWindow');
+        if (!supported) return;
+        await vkBridge.send('VKWebAppResizeWindow', { width, height });
+      } catch {
+        // Ignore resize failures on platforms/hosts that lock iframe dimensions
       }
     },
 

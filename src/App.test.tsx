@@ -183,6 +183,9 @@ describe('App Phase 4 & 5 workspace', () => {
     const helpBtn = screen.getByRole('button', { name: 'Справка' });
     expect(helpBtn).toHaveAttribute('title');
 
+    const dupHeaderBtn = screen.getByRole('button', { name: 'Поиск дубликатов' });
+    expect(dupHeaderBtn).toHaveAttribute('title');
+
     fireEvent.change(srcSelect, { target: { value: '102' } });
     await waitFor(() => {
       expect(screen.getAllByRole('checkbox').length).toBe(5);

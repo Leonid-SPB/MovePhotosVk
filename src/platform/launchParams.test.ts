@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { parseLaunchParams } from './launchParams';
+import { computeDesktopIframeHeight } from './vkBridge';
 
 describe('parseLaunchParams', () => {
   it('parses valid VK launch parameters safely', () => {
@@ -25,5 +26,12 @@ describe('parseLaunchParams', () => {
     expect(params.vkLanguage).toBeNull();
     expect(params.isMockForced).toBe(true);
     expect(params.isEmbeddedInVk).toBe(false);
+  });
+
+  it('clamps desktop iframe height sensibly across monitor sizes', () => {
+    expect(computeDesktopIframeHeight(1040)).toBe(810);
+    expect(computeDesktopIframeHeight(728)).toBe(600);
+    expect(computeDesktopIframeHeight(1400)).toBe(920);
+    expect(computeDesktopIframeHeight(0)).toBe(800);
   });
 });

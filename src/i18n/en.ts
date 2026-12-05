@@ -202,7 +202,7 @@ export const en: Record<TranslationKey, string> = {
   helpSortFilterTitle: 'Filtering, Sorting & Reordering',
   helpSortFilterBody: 'Click "Filter & Sort" to narrow photos by text, date range, or engagement and sort them. To save the new order back to VK, choose the same album in both "From" and "To" and click "Reorder".',
   helpDupTitle: 'Duplicate Image Search',
-  helpDupBody: 'Click "Find Duplicates" at the bottom. Leave "From" unselected to scan all albums, or pick a single album. Configure similarity sensitivity and keep rule, click "All" to select extra copies, move them to a temporary album, and delete that album in VK.',
+  helpDupBody: 'Click "Find Duplicates" in the top bar. Leave "From" unselected to scan all albums, or pick a single album. Configure similarity sensitivity and keep rule, click "All" to select extra copies, move them to a temporary album, and delete that album in VK.',
   helpExportTitle: 'Exporting Albums',
   helpExportBody: 'Select "Save (Export)" in "To", pick photos, and click "Save". On desktop browsers a ZIP archive with max-quality photos, index.html, and metadata.json is generated; restricted mobile WebViews automatically fall back to a standalone HTML gallery.',
   helpTasksUndoTitle: 'Pause, Background Tabs & Undo',

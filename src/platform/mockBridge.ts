@@ -326,6 +326,10 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
       return true;
     },
 
+    async resizeWindow(): Promise<void> {
+      return Promise.resolve();
+    },
+
     async addToFavorites(): Promise<boolean> {
       return true;
     },
