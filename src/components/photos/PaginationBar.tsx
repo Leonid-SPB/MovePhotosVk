@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Button, IconButton, NativeSelect, Text } from '@vkontakte/vkui';
+import { Button, CustomSelect, IconButton, Text } from '@vkontakte/vkui';
 import {
   Icon20ChevronLeftOutline,
   Icon20ChevronRightOutline,
@@ -117,26 +117,28 @@ export function PaginationBar({
       </IconButton>
 
       <div className="mp-page-select">
-        <NativeSelect
+        <CustomSelect
           title={t('tooltipPageSelect')}
           slotProps={{
             select: {
               id: 'mp-page-select',
               name: 'page',
+            },
+            input: {
+              id: 'mp-page-input',
+              name: 'pageInput',
               'aria-label': t('pageLabel'),
               title: t('tooltipPageSelect'),
             },
           }}
+          options={Array.from({ length: pagesCount }, (_, idx) => ({
+            value: String(idx),
+            label: `${idx + 1} / ${pagesCount}`,
+          }))}
           value={String(displayedPage)}
           disabled={disabled || pagesCount <= 1}
           onChange={(e) => onGoToPage(Number(e.target.value))}
-        >
-          {Array.from({ length: pagesCount }, (_, idx) => (
-            <option key={idx} value={String(idx)}>
-              {idx + 1} / {pagesCount}
-            </option>
-          ))}
-        </NativeSelect>
+        />
       </div>
 
       <IconButton

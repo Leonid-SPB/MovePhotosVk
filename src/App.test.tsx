@@ -15,6 +15,13 @@ const mockLaunchParams: LaunchParams = {
   isEmbeddedInVk: false,
 };
 
+async function selectCustomOption(label: string, optionText: RegExp | string) {
+  const combobox = await screen.findByLabelText(label);
+  fireEvent.click(combobox);
+  const option = await screen.findByRole('option', { name: optionText });
+  fireEvent.click(option);
+}
+
 describe('App Phase 4 & 5 workspace', () => {
   beforeEach(() => {
     localStorage.clear();
@@ -25,11 +32,11 @@ describe('App Phase 4 & 5 workspace', () => {
     const bridge = createMockVkBridge(100001);
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
 
-    const srcSelect = await screen.findByLabelText('Откуда');
+    await screen.findByLabelText('Откуда');
     expect(screen.getByText('Перенос Фото 4.0')).toBeInTheDocument();
 
     // Select "Travel 2025" (album 101, 18 photos) and destination "Archive" (album 102)
-    fireEvent.change(srcSelect, { target: { value: '101' } });
+    await selectCustomOption('Откуда', /Travel 2025/);
     await waitFor(
       () => {
         expect(screen.getAllByRole('checkbox').length).toBe(18);
@@ -37,8 +44,7 @@ describe('App Phase 4 & 5 workspace', () => {
       { timeout: 4000 },
     );
 
-    const dstSelect = screen.getByLabelText('Куда');
-    fireEvent.change(dstSelect, { target: { value: '102' } });
+    await selectCustomOption('Куда', /Archive/);
 
     const cards = screen.getAllByRole('checkbox');
     // Shift+Click selects 4 photos (0..3)
@@ -70,8 +76,7 @@ describe('App Phase 4 & 5 workspace', () => {
     const bridge = createMockVkBridge(100001);
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
 
-    const srcSelect = await screen.findByLabelText('Откуда');
-    fireEvent.change(srcSelect, { target: { value: '102' } });
+    await selectCustomOption('Откуда', /Archive/);
     await waitFor(() => {
       expect(screen.getAllByRole('checkbox').length).toBe(5);
     });
@@ -91,8 +96,7 @@ describe('App Phase 4 & 5 workspace', () => {
     const bridge = createMockVkBridge(100001);
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
 
-    const srcSelect = await screen.findByLabelText('Откуда');
-    fireEvent.change(srcSelect, { target: { value: '-15' } });
+    await selectCustomOption('Откуда', /Сохранённые фотографии/);
 
     await waitFor(() => {
       expect(
@@ -106,8 +110,7 @@ describe('App Phase 4 & 5 workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Создать альбом' }));
 
     await waitFor(() => {
-      const dstSelect = screen.getByLabelText('Куда') as HTMLSelectElement;
-      expect(dstSelect.selectedOptions[0]?.text).toContain('New Sorted Album');
+      expect(screen.getByText(/New Sorted Album/)).toBeInTheDocument();
     });
   });
 
@@ -170,7 +173,7 @@ describe('App Phase 4 & 5 workspace', () => {
     const bridge = createMockVkBridge(100001);
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
 
-    const srcSelect = await screen.findByLabelText('Откуда');
+    await screen.findByLabelText('Откуда');
     const titleEl = screen.getByText('Перенос Фото 4.0');
     expect(titleEl).toHaveClass('mp-app-title');
     expect(screen.queryByText('Альбомы и фотографии')).not.toBeInTheDocument();
@@ -187,7 +190,7 @@ describe('App Phase 4 & 5 workspace', () => {
     const dupHeaderBtn = screen.getByRole('button', { name: 'Поиск дубликатов' });
     expect(dupHeaderBtn).toHaveAttribute('title');
 
-    fireEvent.change(srcSelect, { target: { value: '102' } });
+    await selectCustomOption('Откуда', /Archive/);
     await waitFor(() => {
       expect(screen.getAllByRole('checkbox').length).toBe(5);
     });
@@ -240,6 +243,9 @@ describe('App Phase 4 & 5 workspace', () => {
     render(<App bridgeOverride={base} launchParamsOverride={mockLaunchParams} />);
 
     expect(await screen.findByText('Добавьте приложение в избранное')).toBeInTheDocument();
+
+    // Verify bookmark reminder banner has a Close (X) button
+    expect(screen.getByRole('button', { name: 'Закрыть' })).toBeInTheDocument();
 
     // Clicking "В избранное" in the reminder banner bookmarks the app and hides the reminder
     const favBtns = screen.getAllByRole('button', { name: 'В избранное' });

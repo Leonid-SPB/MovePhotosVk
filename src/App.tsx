@@ -179,6 +179,7 @@ function AppContent({
   const [favoriteAdded, setFavoriteAdded] = useState(initialIsFavorite);
   const [canRecommend, setCanRecommend] = useState(false);
   const [welcomeShownThisSession, setWelcomeShownThisSession] = useState(false);
+  const [bookmarkReminderHidden, setBookmarkReminderHidden] = useState(false);
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{ open: boolean; index: number }>({
     open: false,
@@ -779,11 +780,15 @@ function AppContent({
                 {store.preferences.welcomed &&
                   !favoriteAdded &&
                   !store.preferences.favoriteReminderDismissed &&
-                  !welcomeShownThisSession && (
+                  !welcomeShownThisSession &&
+                  !bookmarkReminderHidden && (
                     <Group>
                       <Banner
                         title={t('bookmarkReminderTitle')}
                         subtitle={t('bookmarkReminderDesc')}
+                        after="dismiss"
+                        dismissLabel={t('close')}
+                        onDismiss={() => setBookmarkReminderHidden(true)}
                         actions={
                           <ButtonGroup mode="horizontal" gap="s">
                             <Button

@@ -1,11 +1,11 @@
 import {
   Banner,
   Button,
+  CustomSelect,
   Div,
   Footnote,
   FormItem,
   Group,
-  NativeSelect,
 } from '@vkontakte/vkui';
 import { Icon20AddCircleOutline, Icon20RefreshOutline } from '@vkontakte/icons';
 import { SERVICE_ALBUM_IDS, VIRTUAL_ALBUM_IDS } from '../../config/constants';
@@ -61,31 +61,52 @@ export function OwnerAndAlbumBar({
   const srcValue = String(srcAlbum);
   const dstValue = String(dstAlbum);
 
+  const ownerOptions = [
+    { value: String(userId), label: t('myAlbums') },
+    ...groups.map((g) => ({ value: String(-g.id), label: g.name })),
+  ];
+
+  const srcOptions = [
+    { value: VIRTUAL_ALBUM_IDS.NONE, label: t('albumNotSelected') },
+    { value: VIRTUAL_ALBUM_IDS.DUPLICATES, label: t('duplicatesAlbum') },
+    ...srcAlbums.map((album) => ({
+      value: String(album.id),
+      label: `${album.title} (${album.size})`,
+    })),
+  ];
+
+  const dstOptions = [
+    { value: VIRTUAL_ALBUM_IDS.NONE, label: t('albumNotSelected') },
+    { value: VIRTUAL_ALBUM_IDS.EXPORT, label: t('saveLocallyOption') },
+    ...dstAlbums.map((album) => ({
+      value: String(album.id),
+      label: `${album.title} (${album.size})`,
+    })),
+  ];
+
   return (
     <Group>
       <FormItem top={t('ownerLabel')} bottom={t('sameOwnerHint')}>
         <div className="mp-row-inline">
-          <NativeSelect
+          <CustomSelect
             title={t('tooltipOwnerSelect')}
             slotProps={{
               select: {
                 id: 'mp-owner-select',
                 name: 'ownerId',
+              },
+              input: {
+                id: 'mp-owner-input',
+                name: 'ownerIdInput',
                 'aria-label': t('ownerLabel'),
                 title: t('tooltipOwnerSelect'),
               },
             }}
+            options={ownerOptions}
             value={String(ownerId)}
             disabled={disabled}
             onChange={(e) => onOwnerChange(Number(e.target.value))}
-          >
-            <option value={String(userId)}>{t('myAlbums')}</option>
-            {groups.map((g) => (
-              <option key={g.id} value={String(-g.id)}>
-                {g.name}
-              </option>
-            ))}
-          </NativeSelect>
+          />
           <Button
             mode="secondary"
             size="m"
@@ -108,28 +129,25 @@ export function OwnerAndAlbumBar({
             }
             noPadding
           >
-            <NativeSelect
+            <CustomSelect
               title={t('tooltipSrcAlbum')}
               slotProps={{
                 select: {
                   id: 'mp-src-album-select',
                   name: 'srcAlbum',
+                },
+                input: {
+                  id: 'mp-src-album-input',
+                  name: 'srcAlbumInput',
                   'aria-label': t('srcAlbumLabel'),
                   title: t('tooltipSrcAlbum'),
                 },
               }}
+              options={srcOptions}
               value={srcValue}
               disabled={disabled}
               onChange={(e) => onSrcAlbumChange(parseSourceSelection(e.target.value))}
-            >
-              <option value={VIRTUAL_ALBUM_IDS.NONE}>{t('albumNotSelected')}</option>
-              <option value={VIRTUAL_ALBUM_IDS.DUPLICATES}>{t('duplicatesAlbum')}</option>
-              {srcAlbums.map((album) => (
-                <option key={album.id} value={String(album.id)}>
-                  {album.title} ({album.size})
-                </option>
-              ))}
-            </NativeSelect>
+            />
           </FormItem>
 
           <FormItem
@@ -141,28 +159,25 @@ export function OwnerAndAlbumBar({
             noPadding
           >
             <div className="mp-row-inline">
-              <NativeSelect
+              <CustomSelect
                 title={t('tooltipDstAlbum')}
                 slotProps={{
                   select: {
                     id: 'mp-dst-album-select',
                     name: 'dstAlbum',
+                  },
+                  input: {
+                    id: 'mp-dst-album-input',
+                    name: 'dstAlbumInput',
                     'aria-label': t('dstAlbumLabel'),
                     title: t('tooltipDstAlbum'),
                   },
                 }}
+                options={dstOptions}
                 value={dstValue}
                 disabled={disabled}
                 onChange={(e) => onDstAlbumChange(parseDestSelection(e.target.value))}
-              >
-                <option value={VIRTUAL_ALBUM_IDS.NONE}>{t('albumNotSelected')}</option>
-                <option value={VIRTUAL_ALBUM_IDS.EXPORT}>{t('saveLocallyOption')}</option>
-                {dstAlbums.map((album) => (
-                  <option key={album.id} value={String(album.id)}>
-                    {album.title} ({album.size})
-                  </option>
-                ))}
-              </NativeSelect>
+              />
               <Button
                 mode="secondary"
                 size="m"

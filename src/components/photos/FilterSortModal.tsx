@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import {
   Button,
+  CustomSelect,
   Div,
   FormItem,
   Group,
@@ -8,7 +9,6 @@ import {
   Input,
   ModalPage,
   ModalPageHeader,
-  NativeSelect,
   PanelHeaderButton,
   SimpleCell,
   Switch,
@@ -140,17 +140,21 @@ export function FilterSortModal({
       {!isDuplicatesView && (
         <Group header={<Header>{t('sortSectionTitle')}</Header>}>
           <FormItem top={t('sortRuleLabel')}>
-            <NativeSelect
-              slotProps={{ select: { 'aria-label': t('sortRuleLabel') } }}
+            <CustomSelect
+              slotProps={{
+                select: { id: 'mp-sort-rule-select', name: 'sortRule' },
+                input: { id: 'mp-sort-rule-input', 'aria-label': t('sortRuleLabel') },
+              }}
+              options={[
+                { value: 'byOrder', label: t('sortByOrder') },
+                { value: 'byDate', label: t('sortByDate') },
+                { value: 'byLikes', label: t('sortByLikes') },
+                { value: 'byCommentsCnt', label: t('sortByComments') },
+                { value: 'byRandom', label: t('sortByRandom') },
+              ]}
               value={draftSort}
               onChange={(e) => setDraftSort(e.target.value as SortRule)}
-            >
-              <option value="byOrder">{t('sortByOrder')}</option>
-              <option value="byDate">{t('sortByDate')}</option>
-              <option value="byLikes">{t('sortByLikes')}</option>
-              <option value="byCommentsCnt">{t('sortByComments')}</option>
-              <option value="byRandom">{t('sortByRandom')}</option>
-            </NativeSelect>
+            />
           </FormItem>
 
           <SimpleCell
@@ -186,18 +190,18 @@ export function FilterSortModal({
       <Group header={<Header>{t('filterSectionTitle')}</Header>}>
         {isDuplicatesView && albums.length > 0 && (
           <FormItem top={t('filterDupAlbumLabel')}>
-            <NativeSelect
-              slotProps={{ select: { 'aria-label': t('filterDupAlbumLabel') } }}
+            <CustomSelect
+              slotProps={{
+                select: { id: 'mp-dup-album-select', name: 'dupAlbumId' },
+                input: { id: 'mp-dup-album-input', 'aria-label': t('filterDupAlbumLabel') },
+              }}
+              options={[
+                { value: '', label: t('filterDupAlbumAll') },
+                ...albums.map((album) => ({ value: String(album.id), label: album.title })),
+              ]}
               value={draftDupAlbumId}
               onChange={(e) => setDraftDupAlbumId(e.target.value)}
-            >
-              <option value="">{t('filterDupAlbumAll')}</option>
-              {albums.map((album) => (
-                <option key={album.id} value={String(album.id)}>
-                  {album.title}
-                </option>
-              ))}
-            </NativeSelect>
+            />
           </FormItem>
         )}
 

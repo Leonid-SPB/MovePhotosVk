@@ -1,13 +1,13 @@
 import { useEffect, useState } from 'react';
 import {
   Button,
+  CustomSelect,
   Div,
   Footnote,
   FormItem,
   Group,
   ModalPage,
   ModalPageHeader,
-  NativeSelect,
   PanelHeaderButton,
   SimpleCell,
   Slider,
@@ -103,16 +103,20 @@ export function DuplicateSettingsModal({
         </FormItem>
 
         <FormItem top={t('dupKeepRuleLabel')} bottom={t('dupKeepRuleHint')}>
-          <NativeSelect
-            slotProps={{ select: { 'aria-label': t('dupKeepRuleLabel') } }}
+          <CustomSelect
+            slotProps={{
+              select: { id: 'mp-dup-keep-select', name: 'keepRule' },
+              input: { id: 'mp-dup-keep-input', 'aria-label': t('dupKeepRuleLabel') },
+            }}
+            options={[
+              { value: 'highestRes', label: t('dupKeepHighestRes') },
+              { value: 'mostLikes', label: t('dupKeepMostLikes') },
+              { value: 'oldest', label: t('dupKeepOldest') },
+              { value: 'first', label: t('dupKeepFirst') },
+            ]}
             value={keepRule}
             onChange={(e) => setKeepRule(e.target.value as DuplicateKeepRule)}
-          >
-            <option value="highestRes">{t('dupKeepHighestRes')}</option>
-            <option value="mostLikes">{t('dupKeepMostLikes')}</option>
-            <option value="oldest">{t('dupKeepOldest')}</option>
-            <option value="first">{t('dupKeepFirst')}</option>
-          </NativeSelect>
+          />
         </FormItem>
 
         {!scopeAlbumTitle && (
