@@ -84,21 +84,23 @@ export async function runExportTask(options: ExportTaskOptions): Promise<ExportT
         let bytes: Uint8Array | null = null;
         let ext = 'jpg';
 
-        for (let attempt = 0; attempt < 2; attempt++) {
-          if (ctx.signal.aborted) break;
-          try {
-            const resp = await fetchImpl(url, {
-              mode: 'cors',
-              credentials: 'omit',
-              signal: ctx.signal,
-            });
-            if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
-            ext = guessExtension(resp.headers.get('content-type'), url);
-            const buf = await resp.arrayBuffer();
-            bytes = new Uint8Array(buf);
-            break;
-          } catch (err) {
-            if (ctx.signal.aborted) throw err;
+        if (url) {
+          for (let attempt = 0; attempt < 2; attempt++) {
+            if (ctx.signal.aborted) break;
+            try {
+              const resp = await fetchImpl(url, {
+                mode: 'cors',
+                credentials: 'omit',
+                signal: ctx.signal,
+              });
+              if (!resp.ok) throw new Error(`HTTP ${resp.status}`);
+              ext = guessExtension(resp.headers.get('content-type'), url);
+              const buf = await resp.arrayBuffer();
+              bytes = new Uint8Array(buf);
+              break;
+            } catch (err) {
+              if (ctx.signal.aborted) throw err;
+            }
           }
         }
 

@@ -322,11 +322,19 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
       return () => undefined;
     },
 
+    async supports(): Promise<boolean> {
+      return true;
+    },
+
     async addToFavorites(): Promise<boolean> {
       return true;
     },
 
     async recommend(): Promise<boolean> {
+      return true;
+    },
+
+    async showWallPostBox(): Promise<boolean> {
       return true;
     },
 

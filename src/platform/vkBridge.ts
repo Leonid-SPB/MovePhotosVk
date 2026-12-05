@@ -19,6 +19,12 @@ export interface AuthTokenResult {
 export type VkApiCallParams = Record<'access_token' | 'v', string> &
   Record<string, string | number>;
 
+export type BridgeSupportedMethod =
+  | 'VKWebAppRecommend'
+  | 'VKWebAppAddToFavorites'
+  | 'VKWebAppShare'
+  | 'VKWebAppShowWallPostBox';
+
 export interface VkBridgeAdapter {
   readonly isMock: boolean;
   init(): Promise<void>;
@@ -27,8 +33,10 @@ export interface VkBridgeAdapter {
   storageGet(keys: string[]): Promise<Record<string, string>>;
   storageSet(key: string, value: string): Promise<void>;
   subscribeConfig(listener: (cfg: VkConfigUpdate) => void): () => void;
+  supports(method: BridgeSupportedMethod): Promise<boolean>;
   addToFavorites(): Promise<boolean>;
   recommend(): Promise<boolean>;
+  showWallPostBox(message: string, attachments?: string): Promise<boolean>;
   share(link: string): Promise<boolean>;
   openLink(url: string): void;
 }
@@ -103,6 +111,14 @@ function createRealVkBridge(): VkBridgeAdapter {
       };
     },
 
+    async supports(method: BridgeSupportedMethod): Promise<boolean> {
+      try {
+        return await vkBridge.supportsAsync(method);
+      } catch {
+        return false;
+      }
+    },
+
     async addToFavorites(): Promise<boolean> {
       const res = await vkBridge.send('VKWebAppAddToFavorites');
       return Boolean(res.result);
@@ -111,6 +127,14 @@ function createRealVkBridge(): VkBridgeAdapter {
     async recommend(): Promise<boolean> {
       const res = await vkBridge.send('VKWebAppRecommend');
       return Boolean(res.result);
+    },
+
+    async showWallPostBox(message: string, attachments?: string): Promise<boolean> {
+      const res = await vkBridge.send(
+        'VKWebAppShowWallPostBox',
+        attachments ? { message, attachments } : { message },
+      );
+      return Boolean(res.post_id);
     },
 
     async share(link: string): Promise<boolean> {

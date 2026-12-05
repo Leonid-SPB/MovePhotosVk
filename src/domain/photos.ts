@@ -1,21 +1,61 @@
 import { APP_CONFIG } from '../config/constants';
 import type { FilterCriteria, SortRule, VkPhoto } from './types';
 
-const FALLBACK_IMAGE_URL = './logo150.png';
+const NO_PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180"><rect width="240" height="180" fill="#e8eaee"/><rect x="88" y="58" width="64" height="48" rx="8" fill="none" stroke="#818c99" stroke-width="4"/><circle cx="106" cy="74" r="5" fill="#818c99"/><path d="M92 99l17-16 12 11 13-14 14 19" fill="none" stroke="#818c99" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+
+export const NO_PREVIEW_SVG_DATA_URL = `data:image/svg+xml,${encodeURIComponent(NO_PREVIEW_SVG)}`;
+
+const THUMBNAIL_SIZE_ORDER = ['p', 'q', 'o', 'm', 'r', 'x', 's', 'y', 'z', 'w'];
+const FULL_SIZE_ORDER = ['w', 'z', 'y', 'x', 'r', 'q', 'p', 'o', 'm', 's'];
+
+function collectOrderedUrls(
+  photo: VkPhoto,
+  preferredTypes: string[],
+  sortRemainingByWidthDesc: boolean = false,
+): string[] {
+  if (!photo.sizes.length) {
+    return [];
+  }
+  const seen = new Set<string>();
+  const urls: string[] = [];
+
+  for (const type of preferredTypes) {
+    for (const s of photo.sizes) {
+      if (s.type === type && s.url && !seen.has(s.url)) {
+        seen.add(s.url);
+        urls.push(s.url);
+      }
+    }
+  }
+
+  const remaining = sortRemainingByWidthDesc
+    ? [...photo.sizes].sort((a, b) => b.width - a.width)
+    : photo.sizes;
+
+  for (const s of remaining) {
+    if (s.url && !seen.has(s.url)) {
+      seen.add(s.url);
+      urls.push(s.url);
+    }
+  }
+
+  return urls;
+}
+
+export function getThumbnailCandidateUrls(photo: VkPhoto): string[] {
+  return collectOrderedUrls(photo, THUMBNAIL_SIZE_ORDER, false);
+}
+
+export function getFullCandidateUrls(photo: VkPhoto): string[] {
+  return collectOrderedUrls(photo, FULL_SIZE_ORDER, true);
+}
 
 export function getPreferredSizeUrl(photo: VkPhoto, preferredTypes: string[]): string {
-  if (!photo.sizes.length) {
-    return FALLBACK_IMAGE_URL;
-  }
-  for (const type of preferredTypes) {
-    const found = photo.sizes.find((s) => s.type === type && s.url);
-    if (found) return found.url;
-  }
-  return photo.sizes[0]?.url || FALLBACK_IMAGE_URL;
+  return collectOrderedUrls(photo, preferredTypes, false)[0] ?? '';
 }
 
 export function getThumbnailUrl(photo: VkPhoto): string {
-  return getPreferredSizeUrl(photo, ['p', 'o', 'm', 's']);
+  return getThumbnailCandidateUrls(photo)[0] ?? '';
 }
 
 export function getSmallHashUrl(photo: VkPhoto): string | null {
@@ -28,19 +68,7 @@ export function getSmallHashUrl(photo: VkPhoto): string | null {
 }
 
 export function getFullImageUrl(photo: VkPhoto): string {
-  if (!photo.sizes.length) return FALLBACK_IMAGE_URL;
-  for (const type of ['w', 'z', 'y', 'x']) {
-    const found = photo.sizes.find((s) => s.type === type && s.url);
-    if (found) return found.url;
-  }
-  // Fallback to widest available size
-  let best = photo.sizes[0];
-  for (const s of photo.sizes) {
-    if (best && s.width >= best.width) {
-      best = s;
-    }
-  }
-  return best?.url || FALLBACK_IMAGE_URL;
+  return getFullCandidateUrls(photo)[0] ?? '';
 }
 
 export function getMaxResolution(photo: VkPhoto): { width: number; height: number } {

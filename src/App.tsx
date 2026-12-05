@@ -120,6 +120,24 @@ const IDLE_TASK_SNAPSHOT: TaskSnapshot = {
   pauseReason: null,
 };
 
+function isUserCancelledBridgeError(err: unknown): boolean {
+  if (!err || typeof err !== 'object') {
+    return false;
+  }
+  const obj = err as {
+    error_code?: number;
+    error_reason?: string;
+    message?: string;
+    error_data?: { error_code?: number; error_reason?: string };
+  };
+  const code = obj.error_data?.error_code ?? obj.error_code;
+  if (code === 4) {
+    return true;
+  }
+  const reason = `${obj.error_data?.error_reason ?? ''} ${obj.error_reason ?? ''} ${obj.message ?? ''}`;
+  return /user denied|cancel/i.test(reason);
+}
+
 function resolveVkuiPlatform(vkPlatform: LaunchParams['vkPlatform']): PlatformType {
   if (vkPlatform === 'desktop_web' || vkPlatform === 'unknown') {
     return 'vkcom';
@@ -260,11 +278,38 @@ function AppContent({
 
   const handleRecommend = useCallback(async () => {
     try {
-      await bridge.recommend();
-    } catch {
-      // User dismissed
+      const supportsRecommend = await bridge.supports('VKWebAppRecommend');
+      if (supportsRecommend) {
+        const ok = await bridge.recommend();
+        if (ok) return;
+      }
+    } catch (err) {
+      if (isUserCancelledBridgeError(err)) return;
     }
-  }, [bridge]);
+
+    // Fallback on Desktop Web or platforms where VKWebAppRecommend is unavailable
+    try {
+      const supportsWallPost = await bridge.supports('VKWebAppShowWallPostBox');
+      if (supportsWallPost) {
+        const posted = await bridge.showWallPostBox(
+          t('recommendWallPostText'),
+          APP_CONFIG.APP_URL,
+        );
+        if (posted) return;
+      }
+    } catch (err) {
+      if (isUserCancelledBridgeError(err)) return;
+    }
+
+    try {
+      const shared = await bridge.share(APP_CONFIG.APP_URL);
+      if (shared) return;
+    } catch (err) {
+      if (isUserCancelledBridgeError(err)) return;
+    }
+
+    store.setWarning(t('recommendUnavailableNote'));
+  }, [bridge, store, t]);
 
   const handleShare = useCallback(async () => {
     try {
@@ -541,6 +586,15 @@ function AppContent({
           ? t('actionMove')
           : t('actionSelectDst');
 
+  const primaryActionTooltip =
+    actionMode === 'reorder'
+      ? t('tooltipActionReorder')
+      : actionMode === 'export'
+        ? t('tooltipActionExport')
+        : actionMode === 'move'
+          ? t('tooltipActionMove')
+          : t('tooltipActionSelectDst');
+
   const canTriggerPrimaryAction =
     !isTaskBusy &&
     (actionMode === 'reorder'
@@ -634,6 +688,7 @@ function AppContent({
                 <div className="mp-header-actions">
                   <PanelHeaderButton
                     aria-label={t('languageName')}
+                    title={t('tooltipToggleLanguage')}
                     onClick={handleToggleLanguage}
                   >
                     <span className="mp-header-actions">
@@ -645,6 +700,7 @@ function AppContent({
                     <>
                       <PanelHeaderButton
                         aria-label={t('undoHistoryBtn')}
+                        title={t('tooltipUndoHistory')}
                         onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
                       >
                         <span className="mp-header-actions">
@@ -658,6 +714,7 @@ function AppContent({
                       </PanelHeaderButton>
                       <PanelHeaderButton
                         aria-label={t('helpBtn')}
+                        title={t('tooltipHelp')}
                         onClick={() => setActiveModal(HELP_MODAL_ID)}
                       >
                         <Icon24HelpOutline />
@@ -667,7 +724,7 @@ function AppContent({
                 </div>
               }
             >
-              {t('appTitle')}
+              <span className="mp-app-title">{t('appTitle')}</span>
             </PanelHeader>
 
             {isLoading && (
@@ -845,6 +902,7 @@ function AppContent({
                   <Div className="mp-footer-actions">
                     <Button
                       mode="secondary"
+                      title={t('tooltipDupSearch')}
                       before={<Icon20CopyOutline />}
                       disabled={isTaskBusy || store.allSelected}
                       onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
@@ -853,6 +911,7 @@ function AppContent({
                     </Button>
                     <Button
                       mode="secondary"
+                      title={t('tooltipFavorites')}
                       before={<Icon28FavoriteOutline width={20} height={20} />}
                       disabled={favoriteAdded}
                       onClick={() => void handleAddToFavorites()}
@@ -861,6 +920,7 @@ function AppContent({
                     </Button>
                     <Button
                       mode="secondary"
+                      title={t('tooltipRecommend')}
                       before={<Icon20LikeOutline />}
                       onClick={() => void handleRecommend()}
                     >
@@ -868,13 +928,15 @@ function AppContent({
                     </Button>
                     <Button
                       mode="secondary"
+                      title={t('tooltipShare')}
                       before={<Icon20ShareOutline />}
                       onClick={() => void handleShare()}
                     >
                       {t('actionShare')}
                     </Button>
                     <Button
-                      mode="tertiary"
+                      mode="outline"
+                      title={t('tooltipSupport')}
                       before={<Icon28HelpOutline width={20} height={20} />}
                       onClick={handleOpenSupport}
                     >
@@ -891,7 +953,7 @@ function AppContent({
 
                 <FixedLayout vertical="bottom" filled>
                   <div className="mp-sticky-action-bar">
-                    <Text weight="2">
+                    <Text weight="2" title={t('tooltipSelectedCounter')}>
                       {t('selectedCounter')}:{' '}
                       {store.allSelected
                         ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
@@ -899,6 +961,7 @@ function AppContent({
                     </Text>
                     <Button
                       size="m"
+                      title={primaryActionTooltip}
                       disabled={!canTriggerPrimaryAction || store.loadingPhotos}
                       onClick={() => void handlePrimaryAction()}
                     >

@@ -5,8 +5,6 @@ import {
   Footnote,
   FormItem,
   Group,
-  Header,
-  IconButton,
   NativeSelect,
 } from '@vkontakte/vkui';
 import { Icon20AddCircleOutline, Icon20RefreshOutline } from '@vkontakte/icons';
@@ -64,37 +62,35 @@ export function OwnerAndAlbumBar({
   const dstValue = String(dstAlbum);
 
   return (
-    <Group
-      header={
-        <Header
-          after={
-            <IconButton
-              aria-label={t('refreshAlbumsTitle')}
-              disabled={disabled}
-              onClick={onRefreshAlbums}
-            >
-              <Icon20RefreshOutline />
-            </IconButton>
-          }
-        >
-          {t('workspaceHeader')}
-        </Header>
-      }
-    >
+    <Group>
       <FormItem top={t('ownerLabel')} bottom={t('sameOwnerHint')}>
-        <NativeSelect
-          slotProps={{ select: { 'aria-label': t('ownerLabel') } }}
-          value={String(ownerId)}
-          disabled={disabled}
-          onChange={(e) => onOwnerChange(Number(e.target.value))}
-        >
-          <option value={String(userId)}>{t('myAlbums')}</option>
-          {groups.map((g) => (
-            <option key={g.id} value={String(-g.id)}>
-              {g.name}
-            </option>
-          ))}
-        </NativeSelect>
+        <div className="mp-row-inline">
+          <NativeSelect
+            title={t('tooltipOwnerSelect')}
+            slotProps={{
+              select: { 'aria-label': t('ownerLabel'), title: t('tooltipOwnerSelect') },
+            }}
+            value={String(ownerId)}
+            disabled={disabled}
+            onChange={(e) => onOwnerChange(Number(e.target.value))}
+          >
+            <option value={String(userId)}>{t('myAlbums')}</option>
+            {groups.map((g) => (
+              <option key={g.id} value={String(-g.id)}>
+                {g.name}
+              </option>
+            ))}
+          </NativeSelect>
+          <Button
+            mode="secondary"
+            size="m"
+            aria-label={t('refreshAlbumsTitle')}
+            title={t('refreshAlbumsTitle')}
+            before={<Icon20RefreshOutline />}
+            disabled={disabled}
+            onClick={onRefreshAlbums}
+          />
+        </div>
       </FormItem>
 
       <Div>
@@ -108,7 +104,10 @@ export function OwnerAndAlbumBar({
             noPadding
           >
             <NativeSelect
-              slotProps={{ select: { 'aria-label': t('srcAlbumLabel') } }}
+              title={t('tooltipSrcAlbum')}
+              slotProps={{
+                select: { 'aria-label': t('srcAlbumLabel'), title: t('tooltipSrcAlbum') },
+              }}
               value={srcValue}
               disabled={disabled}
               onChange={(e) => onSrcAlbumChange(parseSourceSelection(e.target.value))}
@@ -133,7 +132,10 @@ export function OwnerAndAlbumBar({
           >
             <div className="mp-row-inline">
               <NativeSelect
-                slotProps={{ select: { 'aria-label': t('dstAlbumLabel') } }}
+                title={t('tooltipDstAlbum')}
+                slotProps={{
+                  select: { 'aria-label': t('dstAlbumLabel'), title: t('tooltipDstAlbum') },
+                }}
                 value={dstValue}
                 disabled={disabled}
                 onChange={(e) => onDstAlbumChange(parseDestSelection(e.target.value))}
@@ -149,6 +151,7 @@ export function OwnerAndAlbumBar({
               <Button
                 mode="secondary"
                 size="m"
+                title={t('tooltipCreateAlbum')}
                 before={<Icon20AddCircleOutline />}
                 disabled={disabled}
                 onClick={onOpenCreateAlbum}

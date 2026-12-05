@@ -43,6 +43,7 @@ export function SelectionToolbar({
         <Button
           size="s"
           mode={allSelected ? 'primary' : 'secondary'}
+          title={t('tooltipSelectAll')}
           disabled={disabled || pageTotal === 0}
           onClick={onToggleAll}
         >
@@ -54,6 +55,7 @@ export function SelectionToolbar({
             <Button
               size="s"
               mode="secondary"
+              title={t('tooltipSelectPage')}
               disabled={disabled || pageTotal === 0}
               onClick={onTogglePage}
             >
@@ -62,6 +64,7 @@ export function SelectionToolbar({
             <Button
               size="s"
               mode="secondary"
+              title={t('tooltipSelectVisible')}
               disabled={disabled || pageTotal === 0}
               onClick={onToggleVisible}
             >
@@ -71,12 +74,18 @@ export function SelectionToolbar({
         )}
 
         {(selectedCount > 0 || allSelected) && (
-          <Button size="s" mode="tertiary" disabled={disabled} onClick={onClearSelection}>
+          <Button
+            size="s"
+            mode="outline"
+            title={t('tooltipClearSelection')}
+            disabled={disabled}
+            onClick={onClearSelection}
+          >
             {t('clearSelection')}
           </Button>
         )}
 
-        <Text weight="2" style={{ marginLeft: 4 }}>
+        <Text weight="2" title={t('tooltipSelectedCounter')} style={{ marginLeft: 4 }}>
           {t('selectedCounter')}:{' '}
           {allSelected
             ? `${t('allAlbumSelectedLabel')} (${totalAlbumCount})`
@@ -89,6 +98,7 @@ export function SelectionToolbar({
         <Button
           size="s"
           mode={filterBadgeCount > 0 ? 'primary' : 'secondary'}
+          title={t('tooltipFilterSort')}
           before={<Icon20FilterOutline />}
           after={
             filterBadgeCount > 0 ? (

@@ -164,4 +164,59 @@ describe('App Phase 4 & 5 workspace', () => {
       ).toBeInTheDocument();
     });
   });
+
+  it('renders bold app header, removes redundant workspace header, provides tooltips, and styles Clear Selection with outline', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    const srcSelect = await screen.findByLabelText('Откуда');
+    const titleEl = screen.getByText('Перенос Фото 4.0');
+    expect(titleEl).toHaveClass('mp-app-title');
+    expect(screen.queryByText('Альбомы и фотографии')).not.toBeInTheDocument();
+
+    const refreshBtn = screen.getByRole('button', { name: 'Обновить список альбомов' });
+    expect(refreshBtn).toHaveAttribute('title', 'Обновить список альбомов');
+
+    const createBtn = screen.getByRole('button', { name: 'Создать' });
+    expect(createBtn).toHaveAttribute('title');
+
+    const helpBtn = screen.getByRole('button', { name: 'Справка' });
+    expect(helpBtn).toHaveAttribute('title');
+
+    fireEvent.change(srcSelect, { target: { value: '102' } });
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(5);
+    });
+
+    fireEvent.click(screen.getAllByRole('checkbox')[0]!);
+    const clearBtn = screen.getByRole('button', { name: 'Сбросить' });
+    expect(clearBtn).toHaveClass('vkuiButton__modeOutline');
+    expect(clearBtn).toHaveAttribute('title');
+  });
+
+  it('falls back to wall post box when VKWebAppRecommend is unsupported (e.g. desktop_web)', async () => {
+    const base = createMockVkBridge(100001);
+    let wallPostPayload: { message: string; attachments?: string } | null = null;
+    const bridge = {
+      ...base,
+      async supports(method: 'VKWebAppRecommend' | 'VKWebAppAddToFavorites' | 'VKWebAppShare' | 'VKWebAppShowWallPostBox') {
+        if (method === 'VKWebAppRecommend') return false;
+        return true;
+      },
+      async showWallPostBox(message: string, attachments?: string) {
+        wallPostPayload = { message, attachments };
+        return true;
+      },
+    };
+
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    const recommendBtn = await screen.findByRole('button', { name: 'Рекомендовать' });
+    fireEvent.click(recommendBtn);
+
+    await waitFor(() => {
+      expect(wallPostPayload).not.toBeNull();
+      expect(wallPostPayload?.attachments).toBe('https://vk.ru/app54931713');
+    });
+  });
 });

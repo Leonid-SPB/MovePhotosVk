@@ -66,6 +66,7 @@ export function TaskProgressCard({
               <Button
                 size="s"
                 mode="secondary"
+                title={t('tooltipTaskPause')}
                 before={<Icon20PauseCircle />}
                 onClick={onPause}
               >
@@ -76,6 +77,7 @@ export function TaskProgressCard({
               <Button
                 size="s"
                 mode="primary"
+                title={t('tooltipTaskResume')}
                 before={<Icon20PlayCircle />}
                 onClick={onResume}
               >
@@ -87,6 +89,7 @@ export function TaskProgressCard({
                 size="s"
                 appearance="negative"
                 mode="secondary"
+                title={t('tooltipTaskAbort')}
                 before={<Icon20CancelCircleOutline />}
                 onClick={onAbort}
               >
@@ -94,7 +97,7 @@ export function TaskProgressCard({
               </Button>
             )}
             {!isActive && (
-              <Button size="s" mode="tertiary" onClick={onDismiss}>
+              <Button size="s" mode="outline" title={t('close')} onClick={onDismiss}>
                 {t('close')}
               </Button>
             )}

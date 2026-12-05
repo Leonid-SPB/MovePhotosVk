@@ -100,6 +100,7 @@ export function PaginationBar({
       <Text weight="2">{t('pageLabel')}:</Text>
       <IconButton
         aria-label={t('pagePrev')}
+        title={t('tooltipPagePrev')}
         disabled={disabled || displayedPage <= 0}
         onMouseDown={() => startHold(-1)}
         onMouseUp={stopHoldAndCommit}
@@ -117,7 +118,8 @@ export function PaginationBar({
 
       <div className="mp-page-select">
         <NativeSelect
-          slotProps={{ select: { 'aria-label': t('pageLabel') } }}
+          title={t('tooltipPageSelect')}
+          slotProps={{ select: { 'aria-label': t('pageLabel'), title: t('tooltipPageSelect') } }}
           value={String(displayedPage)}
           disabled={disabled || pagesCount <= 1}
           onChange={(e) => onGoToPage(Number(e.target.value))}
@@ -132,6 +134,7 @@ export function PaginationBar({
 
       <IconButton
         aria-label={t('pageNext')}
+        title={t('tooltipPageNext')}
         disabled={disabled || displayedPage >= pagesCount - 1}
         onMouseDown={() => startHold(1)}
         onMouseUp={stopHoldAndCommit}
@@ -150,6 +153,7 @@ export function PaginationBar({
       <Button
         mode={dirtyPage ? 'primary' : 'secondary'}
         size="s"
+        title={t('tooltipPageRefresh')}
         before={<Icon20RefreshOutline />}
         disabled={disabled && !dirtyPage}
         onClick={onRefreshPage}

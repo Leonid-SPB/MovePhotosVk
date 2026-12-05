@@ -4,6 +4,8 @@ import {
   applyPhotoFilters,
   applyPhotoSorting,
   computePagesCount,
+  getFullCandidateUrls,
+  getThumbnailCandidateUrls,
   groupPhotosByDay,
   slicePhotoPage,
 } from './photos';
@@ -73,5 +75,32 @@ describe('photos domain helpers', () => {
     expect(computePagesCount(501, 500)).toBe(2);
     expect(slicePhotoPage(samplePhotos, 0, 2).map((p) => p.id)).toEqual([1, 2]);
     expect(slicePhotoPage(samplePhotos, 1, 2).map((p) => p.id)).toEqual([3]);
+  });
+
+  it('returns deduplicated ordered thumbnail and full-size candidate URLs without mutating query params', () => {
+    const photo: VkPhoto = {
+      ...samplePhotos[0]!,
+      sizes: [
+        { type: 's', url: 'https://cdn.vk.ru/s.jpg?sign=1', width: 75, height: 56 },
+        { type: 'x', url: 'https://cdn.vk.ru/x.jpg?sign=2', width: 604, height: 453 },
+        { type: 'p', url: 'https://cdn.vk.ru/p.jpg?sign=3', width: 200, height: 150 },
+        { type: 'm', url: 'https://cdn.vk.ru/p.jpg?sign=3', width: 130, height: 97 },
+      ],
+    };
+
+    expect(getThumbnailCandidateUrls(photo)).toEqual([
+      'https://cdn.vk.ru/p.jpg?sign=3',
+      'https://cdn.vk.ru/x.jpg?sign=2',
+      'https://cdn.vk.ru/s.jpg?sign=1',
+    ]);
+    expect(getFullCandidateUrls(photo)).toEqual([
+      'https://cdn.vk.ru/x.jpg?sign=2',
+      'https://cdn.vk.ru/p.jpg?sign=3',
+      'https://cdn.vk.ru/s.jpg?sign=1',
+    ]);
+
+    const emptyPhoto: VkPhoto = { ...samplePhotos[0]!, sizes: [] };
+    expect(getThumbnailCandidateUrls(emptyPhoto)).toEqual([]);
+    expect(getFullCandidateUrls(emptyPhoto)).toEqual([]);
   });
 });

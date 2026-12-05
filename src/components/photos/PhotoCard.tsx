@@ -1,6 +1,6 @@
-import { memo, useState } from 'react';
-import { Icon16SearchOutline } from '@vkontakte/icons';
-import { getThumbnailUrl } from '../../domain/photos';
+import { memo, useMemo, useState } from 'react';
+import { Icon16SearchOutline, Icon28PictureOutline } from '@vkontakte/icons';
+import { getThumbnailCandidateUrls } from '../../domain/photos';
 import type { VkPhoto } from '../../domain/types';
 import { useI18n } from '../../i18n';
 
@@ -14,8 +14,6 @@ interface PhotoCardProps {
   registerCardRef?: (photoId: number, el: HTMLDivElement | null) => void;
 }
 
-const MAX_IMG_RETRIES = 2;
-
 export const PhotoCard = memo(function PhotoCard({
   photo,
   index,
@@ -26,17 +24,19 @@ export const PhotoCard = memo(function PhotoCard({
   registerCardRef,
 }: PhotoCardProps) {
   const { t } = useI18n();
-  const [retryCount, setRetryCount] = useState(0);
-  const [failed, setFailed] = useState(false);
+  const [prevPhotoId, setPrevPhotoId] = useState(photo.id);
+  const [candidateIdx, setCandidateIdx] = useState(0);
 
-  const baseSrc = getThumbnailUrl(photo);
-  const imgSrc = failed
-    ? './logo150.png'
-    : retryCount > 0 && !baseSrc.startsWith('data:')
-      ? `${baseSrc}${baseSrc.includes('?') ? '&' : '?'}mp_retry=${retryCount}`
-      : baseSrc;
+  if (photo.id !== prevPhotoId) {
+    setPrevPhotoId(photo.id);
+    setCandidateIdx(0);
+  }
 
-  const tooltip = photo.text ? photo.text.slice(0, 120) : undefined;
+  const candidateUrls = useMemo(() => getThumbnailCandidateUrls(photo), [photo]);
+  const currentSrc = candidateUrls[candidateIdx];
+
+  const captionSnippet = photo.text ? photo.text.slice(0, 120) : undefined;
+  const tooltip = captionSnippet ?? t('photoCardHint');
 
   return (
     <div
@@ -66,20 +66,24 @@ export const PhotoCard = memo(function PhotoCard({
         }
       }}
     >
-      <img
-        className="mp-photo-img"
-        src={imgSrc}
-        alt={tooltip ?? `Photo ${photo.id}`}
-        loading="lazy"
-        decoding="async"
-        onError={() => {
-          if (retryCount < MAX_IMG_RETRIES && !baseSrc.startsWith('data:')) {
-            setRetryCount((c) => c + 1);
-          } else {
-            setFailed(true);
-          }
-        }}
-      />
+      {currentSrc ? (
+        <img
+          className="mp-photo-img"
+          src={currentSrc}
+          alt={captionSnippet ?? `Photo ${photo.id}`}
+          loading="lazy"
+          decoding="async"
+          onError={() => {
+            setCandidateIdx((idx) => idx + 1);
+          }}
+        />
+      ) : (
+        <div className="mp-photo-fallback" role="img" aria-label={t('photoPreviewUnavailable')}>
+          <Icon28PictureOutline width={32} height={32} className="mp-photo-fallback-icon" />
+          <span className="mp-photo-fallback-label">{t('photoPreviewUnavailable')}</span>
+          <span className="mp-photo-fallback-id">#{photo.id}</span>
+        </div>
+      )}
 
       <span className="mp-photo-likes">❤ {photo.likes.count}</span>
 

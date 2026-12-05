@@ -7,6 +7,7 @@ import {
   formatPhotoDate,
   getFullImageUrl,
   getMaxResolution,
+  NO_PREVIEW_SVG_DATA_URL,
 } from '../../domain/photos';
 import type { VkPhoto } from '../../domain/types';
 import { useI18n } from '../../i18n';
@@ -68,7 +69,7 @@ export function PhotoLightbox({
       photos.map((photo, slideIdx) => {
         const res = getMaxResolution(photo);
         return {
-          src: getFullImageUrl(photo),
+          src: getFullImageUrl(photo) || NO_PREVIEW_SVG_DATA_URL,
           alt: photo.text || `Photo #${photo.id}`,
           width: res.width || undefined,
           height: res.height || undefined,
