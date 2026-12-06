@@ -29,6 +29,7 @@ import {
   Icon16Cancel,
   Icon20ArrowUpOutline,
   Icon20CopyOutline,
+  Icon20FilterOutline,
   Icon20LikeOutline,
   Icon20ShareOutline,
   Icon24GlobeOutline,
@@ -306,6 +307,8 @@ function AppContent({
     [isDuplicatesView, visibleDuplicateGroups, store.pagePhotos],
   );
   const activeFiltersCount = countActiveFilters(store.filters, isDuplicatesView);
+  const hasCustomSort = store.sortRule !== 'byOrder' || store.reverseOrder;
+  const filterBadgeCount = activeFiltersCount + (hasCustomSort ? 1 : 0);
   const actionMode = getPrimaryActionMode(store.srcAlbum, store.dstAlbum);
   const isTaskBusy = taskSnapshot.status === 'running' || taskSnapshot.status === 'paused';
 
@@ -1189,6 +1192,40 @@ function AppContent({
                   </Group>
                 )}
 
+                <Group className="mp-tools-group" separator="hide">
+                  <Div className="mp-sticky-row-pad">
+                    <div className="mp-tools-bar">
+                      <Button
+                        size="s"
+                        mode="secondary"
+                        title={t('tooltipDupSearch')}
+                        before={<Icon20CopyOutline />}
+                        disabled={isTaskBusy || store.allSelected}
+                        onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
+                      >
+                        {t('dupSearchBtn')}
+                      </Button>
+                      <Button
+                        size="s"
+                        mode={filterBadgeCount > 0 ? 'primary' : 'secondary'}
+                        title={t('tooltipFilterSort')}
+                        before={<Icon20FilterOutline />}
+                        after={
+                          filterBadgeCount > 0 ? (
+                            <Counter size="s" mode="contrast">
+                              {filterBadgeCount}
+                            </Counter>
+                          ) : undefined
+                        }
+                        disabled={store.loadingPhotos || isTaskBusy || store.allSelected}
+                        onClick={() => setActiveModal(FILTER_SORT_MODAL_ID)}
+                      >
+                        {t('filterSortBtn')}
+                      </Button>
+                    </div>
+                  </Div>
+                </Group>
+
                 <Group className="mp-gallery-group" separator="hide">
                   <div className="mp-sticky-controls">
                     <Div className="mp-sticky-row-pad">
@@ -1204,16 +1241,6 @@ function AppContent({
                           onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
                           onRefreshPage={() => void store.refreshCurrentPage(runtime)}
                         />
-                        <Button
-                          size="s"
-                          mode="secondary"
-                          title={t('tooltipDupSearch')}
-                          before={<Icon20CopyOutline />}
-                          disabled={isTaskBusy || store.allSelected}
-                          onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
-                        >
-                          {t('dupSearchBtn')}
-                        </Button>
                       </div>
                     </Div>
 
@@ -1225,14 +1252,11 @@ function AppContent({
                         selectedCount={store.selectedIds.length}
                         allSelected={store.allSelected}
                         isDuplicatesView={isDuplicatesView}
-                        activeFiltersCount={activeFiltersCount}
-                        hasCustomSort={store.sortRule !== 'byOrder' || store.reverseOrder}
                         disabled={store.loadingPhotos || isTaskBusy}
                         onToggleAll={store.toggleSelectAll}
                         onTogglePage={store.toggleSelectPage}
                         onToggleVisible={handleToggleVisible}
                         onClearSelection={store.clearSelection}
-                        onOpenFilterSort={() => setActiveModal(FILTER_SORT_MODAL_ID)}
                       />
                     </Div>
 

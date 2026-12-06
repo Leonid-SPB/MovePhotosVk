@@ -1,5 +1,4 @@
-import { Button, Counter, Footnote, Text } from '@vkontakte/vkui';
-import { Icon20FilterOutline } from '@vkontakte/icons';
+import { Button, Footnote, Text } from '@vkontakte/vkui';
 import { useI18n } from '../../i18n';
 
 interface SelectionToolbarProps {
@@ -8,14 +7,11 @@ interface SelectionToolbarProps {
   selectedCount: number;
   allSelected: boolean;
   isDuplicatesView: boolean;
-  activeFiltersCount: number;
-  hasCustomSort: boolean;
   disabled: boolean;
   onToggleAll: () => void;
   onTogglePage: () => void;
   onToggleVisible: () => void;
   onClearSelection: () => void;
-  onOpenFilterSort: () => void;
 }
 
 export function SelectionToolbar({
@@ -24,18 +20,13 @@ export function SelectionToolbar({
   selectedCount,
   allSelected,
   isDuplicatesView,
-  activeFiltersCount,
-  hasCustomSort,
   disabled,
   onToggleAll,
   onTogglePage,
   onToggleVisible,
   onClearSelection,
-  onOpenFilterSort,
 }: SelectionToolbarProps) {
   const { t } = useI18n();
-
-  const filterBadgeCount = activeFiltersCount + (hasCustomSort ? 1 : 0);
 
   return (
     <div className="mp-toolbar-row mp-selection-toolbar">
@@ -85,7 +76,11 @@ export function SelectionToolbar({
           </Button>
         )}
 
-        <Text weight="2" title={t('tooltipSelectedCounter')} style={{ marginLeft: 4 }}>
+        <Text
+          weight="2"
+          title={t('tooltipSelectedCounter')}
+          className="mp-selected-counter"
+        >
           {t('selectedCounter')}:{' '}
           {allSelected
             ? `${t('allAlbumSelectedLabel')} (${totalAlbumCount})`
@@ -93,29 +88,9 @@ export function SelectionToolbar({
               ? `${selectedCount} / ${totalAlbumCount}`
               : `${selectedCount} / ${pageTotal}`}
         </Text>
-
-        <Footnote className="mp-desktop-only-hint">{t('shiftClickHint')}</Footnote>
       </div>
 
-      <div className="mp-toolbar-group mp-selection-toolbar-right">
-        <Button
-          size="s"
-          mode={filterBadgeCount > 0 ? 'primary' : 'secondary'}
-          title={t('tooltipFilterSort')}
-          before={<Icon20FilterOutline />}
-          after={
-            filterBadgeCount > 0 ? (
-              <Counter size="s" mode="contrast">
-                {filterBadgeCount}
-              </Counter>
-            ) : undefined
-          }
-          disabled={disabled || allSelected}
-          onClick={onOpenFilterSort}
-        >
-          {t('filterSortBtn')}
-        </Button>
-      </div>
+      <Footnote className="mp-desktop-only-hint">{t('shiftClickHint')}</Footnote>
     </div>
   );
 }

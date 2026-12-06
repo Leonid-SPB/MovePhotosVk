@@ -343,11 +343,11 @@ describe('App Phase 4 & 5 workspace', () => {
     );
   });
 
-  it('always renders paginator controls above the selection toolbar and disables them when no album is selected', async () => {
+  it('renders dedicated tools panel after album selection, then paginator above selection toolbar', async () => {
     const bridge = createMockVkBridge(100001);
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
 
-    await screen.findByLabelText('Откуда');
+    const srcAlbumInput = await screen.findByLabelText('Откуда');
 
     // Paginator controls are visible even with no source album selected, and inactive
     const prevBtn = screen.getByRole('button', { name: 'Предыдущая страница' });
@@ -361,10 +361,21 @@ describe('App Phase 4 & 5 workspace', () => {
     expect(pageInput).toHaveValue('0 / 0');
     expect(refreshBtn).toBeDisabled();
 
-    // Paginator toolbar appears BEFORE (above) the Selection & Filter toolbar in the DOM
+    // Order: Album Selection -> Tools panel (Find Duplicates & Filter/Sort) -> Paginator -> Selection
+    const dupBtn = screen.getByRole('button', { name: 'Поиск дубликатов' });
     const filterBtn = screen.getByRole('button', { name: 'Фильтр и сортировка' });
+    const selectAllBtn = screen.getByRole('button', { name: 'Все' });
     expect(
-      Boolean(prevBtn.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+      Boolean(srcAlbumInput.compareDocumentPosition(dupBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(dupBtn.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(filterBtn.compareDocumentPosition(prevBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(prevBtn.compareDocumentPosition(selectAllBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
 
     // Selecting an album activates Refresh while keeping prev/next disabled for a 1-page album

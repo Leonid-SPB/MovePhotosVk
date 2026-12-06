@@ -107,7 +107,7 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
   );
 
   return (
-    <Group>
+    <Group className="mp-owner-group" separator="hide">
       <FormItem top={t('ownerLabel')} bottom={t('sameOwnerHint')}>
         <div className="mp-row-inline">
           <CustomSelect
