@@ -911,11 +911,20 @@ function AppContent({
           ? t('tooltipActionMove')
           : t('tooltipActionSelectDst');
 
+  const selectedIdSet = useMemo(() => new Set(store.selectedIds), [store.selectedIds]);
+  const currentPageSelectedCount = useMemo(
+    () =>
+      isDuplicatesView
+        ? store.selectedIds.length
+        : store.pagePhotos.reduce((acc, p) => (selectedIdSet.has(p.id) ? acc + 1 : acc), 0),
+    [isDuplicatesView, store.selectedIds.length, store.pagePhotos, selectedIdSet],
+  );
+
   const canTriggerPrimaryAction =
     !isTaskBusy &&
     (actionMode === 'reorder'
       ? effectiveReorderAlbumCount >= 2
-      : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0));
+      : actionMode !== 'none' && (store.allSelected || currentPageSelectedCount > 0));
 
   const duplicateModalSettings = useMemo<DuplicateScanSettings>(
     () => ({
@@ -1307,8 +1316,6 @@ function AppContent({
                     <Div className="mp-sticky-row-pad">
                       <SelectionToolbar
                         pageTotal={store.pagePhotos.length}
-                        totalAlbumCount={store.totalPhotosCount}
-                        selectedCount={store.selectedIds.length}
                         allSelected={store.allSelected}
                         isDuplicatesView={isDuplicatesView}
                         activeFiltersCount={activeFiltersCount}
@@ -1318,7 +1325,7 @@ function AppContent({
                         onToggleAll={store.toggleSelectAll}
                         onTogglePage={store.toggleSelectPage}
                         onToggleVisible={handleToggleVisible}
-                        onClearSelection={store.clearSelection}
+                        onInvertSelection={store.invertSelection}
                         onOpenFilterSort={
                           !isMobileLayout ? () => setActiveModal(FILTER_SORT_MODAL_ID) : undefined
                         }
@@ -1461,11 +1468,11 @@ function AppContent({
                         ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
                         : isDuplicatesView
                           ? isMobileLayout
-                            ? `${store.selectedIds.length}/${store.totalPhotosCount}`
-                            : `${store.selectedIds.length} / ${store.totalPhotosCount}`
+                            ? `${currentPageSelectedCount}/${store.totalPhotosCount}`
+                            : `${currentPageSelectedCount} / ${store.totalPhotosCount}`
                           : isMobileLayout
-                            ? `${store.selectedIds.length}/${store.pagePhotos.length}`
-                            : `${store.selectedIds.length} / ${store.pagePhotos.length}`}
+                            ? `${currentPageSelectedCount}/${store.pagePhotos.length}`
+                            : `${currentPageSelectedCount} / ${store.pagePhotos.length}`}
                     </Text>
                     <Button
                       size="m"

@@ -1,11 +1,9 @@
-import { Button, Counter, Footnote, Text } from '@vkontakte/vkui';
+import { Button, Counter, Footnote } from '@vkontakte/vkui';
 import { Icon20FilterOutline } from '@vkontakte/icons';
 import { useI18n } from '../../i18n';
 
 interface SelectionToolbarProps {
   pageTotal: number;
-  totalAlbumCount: number;
-  selectedCount: number;
   allSelected: boolean;
   isDuplicatesView: boolean;
   activeFiltersCount?: number;
@@ -15,14 +13,12 @@ interface SelectionToolbarProps {
   onToggleAll: () => void;
   onTogglePage: () => void;
   onToggleVisible: () => void;
-  onClearSelection: () => void;
+  onInvertSelection: () => void;
   onOpenFilterSort?: () => void;
 }
 
 export function SelectionToolbar({
   pageTotal,
-  totalAlbumCount,
-  selectedCount,
   allSelected,
   isDuplicatesView,
   activeFiltersCount = 0,
@@ -32,7 +28,7 @@ export function SelectionToolbar({
   onToggleAll,
   onTogglePage,
   onToggleVisible,
-  onClearSelection,
+  onInvertSelection,
   onOpenFilterSort,
 }: SelectionToolbarProps) {
   const { t } = useI18n();
@@ -75,34 +71,15 @@ export function SelectionToolbar({
           </>
         )}
 
-        {(selectedCount > 0 || allSelected) && (
-          <Button
-            size="s"
-            mode="outline"
-            title={t('tooltipClearSelection')}
-            disabled={disabled}
-            onClick={onClearSelection}
-          >
-            {t('clearSelection')}
-          </Button>
-        )}
-
-        <Text
-          weight="2"
-          title={t('tooltipSelectedCounter')}
-          className="mp-selected-counter"
+        <Button
+          size="s"
+          mode="secondary"
+          title={t('tooltipInvertSelection')}
+          disabled={disabled || pageTotal === 0}
+          onClick={onInvertSelection}
         >
-          {compact ? t('selectedCounterShort') : t('selectedCounter')}:{' '}
-          {allSelected
-            ? `${t('allAlbumSelectedLabel')} (${totalAlbumCount})`
-            : isDuplicatesView
-              ? compact
-                ? `${selectedCount}/${totalAlbumCount}`
-                : `${selectedCount} / ${totalAlbumCount}`
-              : compact
-                ? `${selectedCount}/${pageTotal}`
-                : `${selectedCount} / ${pageTotal}`}
-        </Text>
+          {compact ? t('invertSelectionShort') : t('invertSelection')}
+        </Button>
 
         <Footnote className="mp-desktop-only-hint">{t('shiftClickHint')}</Footnote>
       </div>

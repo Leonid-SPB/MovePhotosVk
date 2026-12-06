@@ -35,7 +35,7 @@
 - **Duplicate & Similar Photo Finder:** Detect exact copies and visually similar photos inside a single album or across your entire account, with customizable **Smart Select** rules that automatically keep the best copy in every group.
 - **Album Export to Your Device:** Download selected photos in the highest available quality as a ZIP archive with an offline gallery page (or as a lightweight HTML gallery on restricted mobile devices).
 - **Pause, Resume & One-Click Undo:** Pause and resume long operations at any time — progress is saved automatically on your device even if your connection drops or the tab closes — and undo any of your last 10 moves or reorders in one click.
-- **Bilingual Interface:** Available in Russian and English. The language is detected automatically from your VK settings and can be switched anytime using the globe button (`EN` / `RU`) in the top-right corner.
+- **Bilingual Interface:** Available in Russian and English. The language is detected automatically from your VK settings and can be switched anytime using the globe button (`EN` / `RU`) in the top header bar.
 
 ---
 
@@ -81,10 +81,11 @@ Use whichever selection method fits your task:
 
 - **Single photo:** Click or tap any thumbnail to select or deselect it.
 - **Range selection:** On desktop, click the first photo, hold **`Shift`**, and click the last photo to select everything in between. On phones and tablets, **press and hold** a thumbnail to select a range.
-- **All:** Selects the entire album (or all photos matching your active filters). In **Found Duplicates** view, **All** runs **Smart Select**, automatically marking only extra copies while keeping one best photo per group.
-- **Page:** Selects (or deselects) all photos on the current 500-photo page.
+- **All:** Selects the entire album (or all photos matching your active filters); clicking again clears the selection. In **Found Duplicates** view, **All** runs **Smart Select**, automatically marking only extra copies while keeping one best photo per group.
+- **Page:** Selects all photos on the current 500-photo page; clicking again clears the selection on the current page.
 - **Visible:** Selects (or deselects) only the photos currently visible on your screen.
-- **Clear:** Unselects all chosen photos at once.
+- **Invert (`Inv` on mobile):** Inverts photo selection on the current page — selected photos become unselected, and unselected photos become selected.
+- **Persistent selection across pages:** Marked photos stay selected when switching between pages or during manual/automatic page refreshes. **Move** continues to operate on selected photos from the current page (or the entire album when **All** is enabled). The selected photo counter is displayed in the bottom action bar.
 
 #### Fullscreen Viewer
 

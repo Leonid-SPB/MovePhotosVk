@@ -96,6 +96,7 @@ interface WorkspaceState {
   toggleSelectAll: () => void;
   toggleSelectPage: () => void;
   toggleSelectVisible: (visibleIds: number[]) => void;
+  invertSelection: () => void;
   clearSelection: () => void;
 
   setDuplicateResults: (groups: DuplicateGroup[], scanCache?: DuplicateScanCache | null) => void;
@@ -581,13 +582,11 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     async goToPage(runtime, pageIndex) {
-      const { pagesCount, allSelected, srcAlbum } = get();
+      const { pagesCount, allSelected } = get();
       if (allSelected || pagesCount <= 0) return;
       const clamped = Math.min(Math.max(0, pageIndex), pagesCount - 1);
-      // Keep Smart Select selections intact while browsing duplicate pages
-      if (srcAlbum !== VIRTUAL_ALBUM_IDS.DUPLICATES) {
-        set({ selectedIds: [], lastClickedIndex: null });
-      }
+      // Persist selected photo IDs across pages; only reset page-local Shift+Click anchor
+      set({ lastClickedIndex: null });
       await loadCurrentAlbumPage(runtime, clamped);
     },
 
@@ -600,7 +599,6 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
           pagesCache: nextCache,
           fullAlbumCache: null,
           dirtyPage: false,
-          selectedIds: [],
           lastClickedIndex: null,
         };
       });
@@ -769,15 +767,32 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     toggleSelectPage() {
-      const { pagePhotos, selectedIds } = get();
+      const { pagePhotos, selectedIds, allSelected } = get();
       if (pagePhotos.length === 0) return;
+
+      if (allSelected) {
+        set({
+          allSelected: false,
+          selectedIds: [],
+          lastClickedIndex: null,
+        });
+        return;
+      }
 
       const selectedSet = new Set(selectedIds);
       const allPageSelected = pagePhotos.every((p) => selectedSet.has(p.id));
 
+      for (const p of pagePhotos) {
+        if (allPageSelected) {
+          selectedSet.delete(p.id);
+        } else {
+          selectedSet.add(p.id);
+        }
+      }
+
       set({
         allSelected: false,
-        selectedIds: allPageSelected ? [] : pagePhotos.map((p) => p.id),
+        selectedIds: Array.from(selectedSet),
         lastClickedIndex: null,
       });
     },
@@ -798,6 +813,35 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       set({
         allSelected: false,
         selectedIds: Array.from(selectedSet),
+      });
+    },
+
+    invertSelection() {
+      const { pagePhotos, selectedIds, allSelected } = get();
+      if (pagePhotos.length === 0) return;
+
+      if (allSelected) {
+        set({
+          allSelected: false,
+          selectedIds: [],
+          lastClickedIndex: null,
+        });
+        return;
+      }
+
+      const selectedSet = new Set(selectedIds);
+      for (const p of pagePhotos) {
+        if (selectedSet.has(p.id)) {
+          selectedSet.delete(p.id);
+        } else {
+          selectedSet.add(p.id);
+        }
+      }
+
+      set({
+        allSelected: false,
+        selectedIds: Array.from(selectedSet),
+        lastClickedIndex: null,
       });
     },
 

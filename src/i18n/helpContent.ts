@@ -153,7 +153,8 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
         title: 'Перенести фото между альбомами',
         steps: [
           'В поле «Откуда» выберите альбом с фотографиями. Большие альбомы автоматически разбиваются на страницы по 500 фото.',
-          'Отметьте нужные снимки: кликните по фото, используйте Shift+клик (или долгое нажатие на телефоне) для выделения диапазона, либо кнопки «Все», «Страница» и «Текущие».',
+          'Отметьте нужные снимки: кликните по фото, используйте Shift+клик (или долгое нажатие на телефоне) для выделения диапазона, либо кнопки «Все», «Страница», «Текущие» и «Инверсия» (меняет выделение на текущей странице).',
+          'Выделение сохраняется при переходе между страницами и при обновлении списка. Перенос выполняется для выбранных фото на текущей странице (или для всего альбома, если нажата кнопка «Все»).',
           'В поле «Куда» выберите целевой альбом — или нажмите «Создать», чтобы сразу сделать новый скрытый альбом.',
           'Нажмите «Переместить» на нижней панели и дождитесь завершения.',
         ],
@@ -335,7 +336,8 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
         title: 'Move photos between albums',
         steps: [
           'Choose a source album in "From". Large albums are split into convenient pages of 500 photos.',
-          'Select photos by clicking/tapping them. Use Shift+click (or press and hold on touchscreens) to select a range, or use the "All", "Page", and "Visible" buttons.',
+          'Select photos by clicking/tapping them. Use Shift+click (or press and hold on touchscreens) to select a range, or use the "All", "Page", "Visible", and "Invert" buttons (Invert flips selection on the current page).',
+          'Photo selection is preserved when switching between pages or refreshing. Moving acts on selected photos on the current page (or the entire album when "All" is enabled).',
           'Pick a destination album in "To" — or click "Create" to make a new private album on the spot.',
           'Click "Move" in the bottom bar and wait for the operation to finish.',
         ],

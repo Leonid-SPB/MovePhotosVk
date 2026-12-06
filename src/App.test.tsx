@@ -186,7 +186,7 @@ describe('App Phase 4 & 5 workspace', () => {
     });
   });
 
-  it('renders bold app header, removes redundant workspace header, provides tooltips, and styles Clear Selection with outline', async () => {
+  it('renders bold app header, removes redundant workspace header, provides tooltips, and supports Invert & All label', async () => {
     const bridge = createMockVkBridge(100001);
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
 
@@ -213,9 +213,16 @@ describe('App Phase 4 & 5 workspace', () => {
     });
 
     fireEvent.click(screen.getAllByRole('checkbox')[0]!);
-    const clearBtn = screen.getByRole('button', { name: 'Сбросить' });
-    expect(clearBtn).toHaveClass('vkuiButton__modeOutline');
-    expect(clearBtn).toHaveAttribute('title');
+    expect(screen.queryByRole('button', { name: 'Сбросить' })).not.toBeInTheDocument();
+    expect(screen.getAllByText('Выбрано: 1 / 5')).toHaveLength(1);
+
+    const invertBtn = screen.getByRole('button', { name: 'Инверсия' });
+    expect(invertBtn).toHaveAttribute('title');
+    fireEvent.click(invertBtn);
+    expect(screen.getAllByText('Выбрано: 4 / 5')).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Все' }));
+    expect(screen.getByText('Выбрано: Все (5)')).toBeInTheDocument();
   });
 
   it('shows Recommend on mobile WebView when supported and falls back to Share if VKWebAppRecommend rejects', async () => {
@@ -425,18 +432,20 @@ describe('App Phase 4 & 5 workspace', () => {
     const mobileDupBtn = screen.getByRole('button', { name: 'Поиск дублей' });
     const mobileFilterBtn = screen.getByRole('button', { name: 'Фильтр и сорт.' });
     const mobilePrevBtn = screen.getByRole('button', { name: 'Предыдущая страница' });
-    const mobileRefreshBtn = screen.getByRole('button', { name: 'Обн' });
+    const mobileRefreshBtn = screen.getByRole('button', { name: 'Обновить' });
     const mobileSelectAllBtn = screen.getByRole('button', { name: 'Все' });
     const mobileSelectPageBtn = screen.getByRole('button', { name: 'Стр' });
     const mobileSelectVisibleBtn = screen.getByRole('button', { name: 'Текущ' });
+    const mobileInvertBtn = screen.getByRole('button', { name: 'Инв' });
     const mobileSelectDstBtn = screen.getByRole('button', { name: 'Выберите альбом куда' });
 
     expect(screen.getByText('Стр:')).toBeInTheDocument();
     expect(mobileRefreshBtn).toBeInTheDocument();
     expect(mobileSelectPageBtn).toBeInTheDocument();
     expect(mobileSelectVisibleBtn).toBeInTheDocument();
+    expect(mobileInvertBtn).toBeInTheDocument();
     expect(mobileSelectDstBtn).toBeInTheDocument();
-    expect(screen.getAllByText('Выбр: 0/0').length).toBeGreaterThanOrEqual(2);
+    expect(screen.getAllByText('Выбр: 0/0')).toHaveLength(1);
 
     expect(
       Boolean(mobileSrcInput.compareDocumentPosition(mobileDupBtn) & Node.DOCUMENT_POSITION_FOLLOWING),

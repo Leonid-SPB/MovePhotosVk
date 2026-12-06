@@ -194,11 +194,6 @@ body,
   --vkui--size_button_base_small_padding_horizontal_icon--regular: 6px;
 }
 
-.mp-toolbar-group--compact .mp-selected-counter {
-  margin-left: 2px;
-  font-size: 13px;
-}
-
 .mp-selection-toolbar {
   width: 100%;
   column-gap: 16px;
@@ -207,11 +202,6 @@ body,
 .mp-selection-toolbar-right {
   margin-left: auto;
   justify-content: flex-end;
-}
-
-.mp-selected-counter {
-  margin-left: 4px;
-  white-space: nowrap;
 }
 
 .mp-desktop-only-hint {

@@ -180,7 +180,7 @@ export function PaginationBar({
         disabled={!canRefresh || (disabled && !dirtyPage)}
         onClick={onRefreshPage}
       >
-        {compact ? t('pageRefreshShort') : t('pageRefresh')}
+        {t('pageRefresh')}
       </Button>
     </div>
   );
