@@ -13,6 +13,7 @@ interface PaginationBarProps {
   dirtyPage: boolean;
   disabled: boolean;
   canRefresh?: boolean;
+  compact?: boolean;
   onGoToPage: (pageIndex: number) => void;
   onRefreshPage: () => void;
 }
@@ -27,6 +28,7 @@ export function PaginationBar({
   dirtyPage,
   disabled,
   canRefresh = true,
+  compact = false,
   onGoToPage,
   onRefreshPage,
 }: PaginationBarProps) {
@@ -102,8 +104,11 @@ export function PaginationBar({
     : [{ value: '0', label: '0 / 0' }];
 
   return (
-    <div className="mp-toolbar-group" aria-label={t('pageLabel')}>
-      <Text weight="2">{t('pageLabel')}:</Text>
+    <div
+      className={compact ? 'mp-toolbar-group mp-toolbar-group--compact' : 'mp-toolbar-group'}
+      aria-label={t('pageLabel')}
+    >
+      <Text weight="2">{compact ? t('pageLabelShort') : t('pageLabel')}:</Text>
       <IconButton
         className="mp-page-nav-btn"
         aria-label={t('pagePrev')}
@@ -175,7 +180,7 @@ export function PaginationBar({
         disabled={!canRefresh || (disabled && !dirtyPage)}
         onClick={onRefreshPage}
       >
-        {t('pageRefresh')}
+        {compact ? t('pageRefreshShort') : t('pageRefresh')}
       </Button>
     </div>
   );

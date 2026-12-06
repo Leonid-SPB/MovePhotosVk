@@ -211,6 +211,12 @@ function AppContent({
   const [mobileRangeHintDismissed, setMobileRangeHintDismissed] = useState<boolean>(() =>
     readMobileRangeHintDismissed(),
   );
+  const [isNarrowViewport, setIsNarrowViewport] = useState<boolean>(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return false;
+    }
+    return window.matchMedia('(max-width: 767px)').matches;
+  });
   const [confirmAlert, setConfirmAlert] = useState<{
     title: string;
     description: string;
@@ -306,6 +312,22 @@ function AppContent({
     () => (isDuplicatesView ? flattenDuplicateGroups(visibleDuplicateGroups) : store.pagePhotos),
     [isDuplicatesView, visibleDuplicateGroups, store.pagePhotos],
   );
+  const isMobileLayout = !capabilities.isDesktopWeb || isNarrowViewport;
+
+  useEffect(() => {
+    if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+      return;
+    }
+    const mq = window.matchMedia('(max-width: 767px)');
+    const onChange = (e: MediaQueryListEvent) => setIsNarrowViewport(e.matches);
+    setIsNarrowViewport(mq.matches);
+    if (typeof mq.addEventListener === 'function') {
+      mq.addEventListener('change', onChange);
+      return () => mq.removeEventListener('change', onChange);
+    }
+    return undefined;
+  }, []);
+
   const activeFiltersCount = countActiveFilters(store.filters, isDuplicatesView);
   const hasCustomSort = store.sortRule !== 'byOrder' || store.reverseOrder;
   const filterBadgeCount = activeFiltersCount + (hasCustomSort ? 1 : 0);
@@ -876,7 +898,9 @@ function AppContent({
         ? t('actionExport')
         : actionMode === 'move'
           ? t('actionMove')
-          : t('actionSelectDst');
+          : isMobileLayout
+            ? t('actionSelectDstShort')
+            : t('actionSelectDst');
 
   const primaryActionTooltip =
     actionMode === 'reorder'
@@ -1003,6 +1027,48 @@ function AppContent({
     </ModalRoot>
   );
 
+  const undoHeaderButton =
+    bootPhase === 'ready' ? (
+      <PanelHeaderButton
+        aria-label={t('undoHistoryBtn')}
+        title={t('tooltipUndoHistory')}
+        onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
+      >
+        <span className="mp-header-actions">
+          <Icon24HistoryBackwardOutline />
+          {undoRecords.length > 0 && (
+            <Counter size="s" mode="primary">
+              {undoRecords.length}
+            </Counter>
+          )}
+        </span>
+      </PanelHeaderButton>
+    ) : null;
+
+  const languageHeaderButton = (
+    <PanelHeaderButton
+      aria-label={t('languageName')}
+      title={t('tooltipToggleLanguage')}
+      onClick={handleToggleLanguage}
+    >
+      <span className="mp-header-actions mp-header-lang-inner">
+        <Icon24GlobeOutline />
+        <span>{t('languageToggle')}</span>
+      </span>
+    </PanelHeaderButton>
+  );
+
+  const helpHeaderButton =
+    bootPhase === 'ready' ? (
+      <PanelHeaderButton
+        aria-label={t('helpBtn')}
+        title={t('tooltipHelp')}
+        onClick={() => setActiveModal(HELP_MODAL_ID)}
+      >
+        <Icon24HelpOutline />
+      </PanelHeaderButton>
+    ) : null;
+
   return (
     <>
       <SplitLayout modal={modal}>
@@ -1012,45 +1078,23 @@ function AppContent({
             <PanelHeader
               fixed={false}
               before={
-                bootPhase === 'ready' ? (
-                  <PanelHeaderButton
-                    aria-label={t('undoHistoryBtn')}
-                    title={t('tooltipUndoHistory')}
-                    onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
-                  >
-                    <span className="mp-header-actions">
-                      <Icon24HistoryBackwardOutline />
-                      {undoRecords.length > 0 && (
-                        <Counter size="s" mode="primary">
-                          {undoRecords.length}
-                        </Counter>
-                      )}
-                    </span>
-                  </PanelHeaderButton>
-                ) : undefined
+                isMobileLayout ? (
+                  <div className="mp-header-actions mp-header-actions--mobile">
+                    {undoHeaderButton}
+                    {languageHeaderButton}
+                    {helpHeaderButton}
+                  </div>
+                ) : (
+                  undoHeaderButton ?? undefined
+                )
               }
               after={
-                <div className="mp-header-actions">
-                  <PanelHeaderButton
-                    aria-label={t('languageName')}
-                    title={t('tooltipToggleLanguage')}
-                    onClick={handleToggleLanguage}
-                  >
-                    <span className="mp-header-actions">
-                      <Icon24GlobeOutline />
-                      <span>{t('languageToggle')}</span>
-                    </span>
-                  </PanelHeaderButton>
-                  {bootPhase === 'ready' && (
-                    <PanelHeaderButton
-                      aria-label={t('helpBtn')}
-                      title={t('tooltipHelp')}
-                      onClick={() => setActiveModal(HELP_MODAL_ID)}
-                    >
-                      <Icon24HelpOutline />
-                    </PanelHeaderButton>
-                  )}
-                </div>
+                isMobileLayout ? undefined : (
+                  <div className="mp-header-actions">
+                    {languageHeaderButton}
+                    {helpHeaderButton}
+                  </div>
+                )
               }
             >
               <span className="mp-app-title">{t('appTitle')}</span>
@@ -1192,39 +1236,41 @@ function AppContent({
                   </Group>
                 )}
 
-                <Group className="mp-tools-group" separator="hide">
-                  <Div className="mp-sticky-row-pad">
-                    <div className="mp-tools-bar">
-                      <Button
-                        size="s"
-                        mode="secondary"
-                        title={t('tooltipDupSearch')}
-                        before={<Icon20CopyOutline />}
-                        disabled={isTaskBusy || store.allSelected}
-                        onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
-                      >
-                        {t('dupSearchBtn')}
-                      </Button>
-                      <Button
-                        size="s"
-                        mode={filterBadgeCount > 0 ? 'primary' : 'secondary'}
-                        title={t('tooltipFilterSort')}
-                        before={<Icon20FilterOutline />}
-                        after={
-                          filterBadgeCount > 0 ? (
-                            <Counter size="s" mode="contrast">
-                              {filterBadgeCount}
-                            </Counter>
-                          ) : undefined
-                        }
-                        disabled={store.loadingPhotos || isTaskBusy || store.allSelected}
-                        onClick={() => setActiveModal(FILTER_SORT_MODAL_ID)}
-                      >
-                        {t('filterSortBtn')}
-                      </Button>
-                    </div>
-                  </Div>
-                </Group>
+                {isMobileLayout && (
+                  <Group className="mp-tools-group" separator="hide">
+                    <Div className="mp-sticky-row-pad">
+                      <div className="mp-tools-bar">
+                        <Button
+                          size="s"
+                          mode="secondary"
+                          title={t('tooltipDupSearch')}
+                          before={<Icon20CopyOutline />}
+                          disabled={isTaskBusy || store.allSelected}
+                          onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
+                        >
+                          {t('dupSearchBtnShort')}
+                        </Button>
+                        <Button
+                          size="s"
+                          mode={filterBadgeCount > 0 ? 'primary' : 'secondary'}
+                          title={t('tooltipFilterSort')}
+                          before={<Icon20FilterOutline />}
+                          after={
+                            filterBadgeCount > 0 ? (
+                              <Counter size="s" mode="contrast">
+                                {filterBadgeCount}
+                              </Counter>
+                            ) : undefined
+                          }
+                          disabled={store.loadingPhotos || isTaskBusy || store.allSelected}
+                          onClick={() => setActiveModal(FILTER_SORT_MODAL_ID)}
+                        >
+                          {t('filterSortBtnShort')}
+                        </Button>
+                      </div>
+                    </Div>
+                  </Group>
+                )}
 
                 <Group className="mp-gallery-group" separator="hide">
                   <div className="mp-sticky-controls">
@@ -1238,9 +1284,22 @@ function AppContent({
                           canRefresh={
                             !isDuplicatesView && store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE
                           }
+                          compact={isMobileLayout}
                           onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
                           onRefreshPage={() => void store.refreshCurrentPage(runtime)}
                         />
+                        {!isMobileLayout && (
+                          <Button
+                            size="s"
+                            mode="secondary"
+                            title={t('tooltipDupSearch')}
+                            before={<Icon20CopyOutline />}
+                            disabled={isTaskBusy || store.allSelected}
+                            onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
+                          >
+                            {t('dupSearchBtn')}
+                          </Button>
+                        )}
                       </div>
                     </Div>
 
@@ -1252,11 +1311,17 @@ function AppContent({
                         selectedCount={store.selectedIds.length}
                         allSelected={store.allSelected}
                         isDuplicatesView={isDuplicatesView}
+                        activeFiltersCount={activeFiltersCount}
+                        hasCustomSort={hasCustomSort}
+                        compact={isMobileLayout}
                         disabled={store.loadingPhotos || isTaskBusy}
                         onToggleAll={store.toggleSelectAll}
                         onTogglePage={store.toggleSelectPage}
                         onToggleVisible={handleToggleVisible}
                         onClearSelection={store.clearSelection}
+                        onOpenFilterSort={
+                          !isMobileLayout ? () => setActiveModal(FILTER_SORT_MODAL_ID) : undefined
+                        }
                       />
                     </Div>
 
@@ -1386,16 +1451,29 @@ function AppContent({
 
                 <FixedLayout vertical="bottom" className="mp-fixed-action-layout">
                   <div className="mp-sticky-action-bar">
-                    <Text weight="2" title={t('tooltipSelectedCounter')}>
-                      {t('selectedCounter')}:{' '}
+                    <Text
+                      weight="2"
+                      className="mp-sticky-action-counter"
+                      title={t('tooltipSelectedCounter')}
+                    >
+                      {isMobileLayout ? t('selectedCounterShort') : t('selectedCounter')}:{' '}
                       {store.allSelected
                         ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
                         : isDuplicatesView
-                          ? `${store.selectedIds.length} / ${store.totalPhotosCount}`
-                          : `${store.selectedIds.length} / ${store.pagePhotos.length}`}
+                          ? isMobileLayout
+                            ? `${store.selectedIds.length}/${store.totalPhotosCount}`
+                            : `${store.selectedIds.length} / ${store.totalPhotosCount}`
+                          : isMobileLayout
+                            ? `${store.selectedIds.length}/${store.pagePhotos.length}`
+                            : `${store.selectedIds.length} / ${store.pagePhotos.length}`}
                     </Text>
                     <Button
                       size="m"
+                      className={
+                        actionMode === 'none'
+                          ? 'mp-primary-action-btn mp-primary-action-btn--hint'
+                          : 'mp-primary-action-btn'
+                      }
                       title={primaryActionTooltip}
                       disabled={!canTriggerPrimaryAction || store.loadingPhotos}
                       onClick={() => void handlePrimaryAction()}
@@ -1581,6 +1659,7 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
       colorScheme={appearance}
       platform={vkuiPlatform}
       isWebView={capabilities.isMobileWebView}
+      hasCustomPanelHeaderAfter={capabilities.isMobileWebView}
     >
       <AdaptivityProvider>
         <AppRoot>

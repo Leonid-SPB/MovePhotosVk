@@ -38,6 +38,25 @@ body,
   gap: 6px;
 }
 
+.mp-header-actions--mobile {
+  gap: 0;
+}
+
+.mp-header-actions--mobile .vkuiPanelHeaderButton__host .vkuiIcon--24 {
+  padding: 8px 6px;
+}
+
+.mp-header-actions--mobile .mp-header-lang-inner {
+  gap: 2px;
+  padding-right: 6px;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.mp-header-actions--mobile .mp-header-lang-inner .vkuiIcon--24 {
+  padding-right: 2px;
+}
+
 .mp-shrink-0 {
   flex: 0 0 auto;
 }
@@ -56,7 +75,13 @@ body,
   flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  --vkui--size_button_base_small_padding_horizontal--regular: 10px;
+  --vkui--size_button_base_small_padding_horizontal_icon--regular: 8px;
+}
+
+.mp-tools-bar .vkuiButton__host {
+  white-space: nowrap;
 }
 
 .mp-gallery-group {
@@ -163,9 +188,25 @@ body,
   gap: 6px;
 }
 
+.mp-toolbar-group--compact {
+  gap: 4px;
+  --vkui--size_button_base_small_padding_horizontal--regular: 8px;
+  --vkui--size_button_base_small_padding_horizontal_icon--regular: 6px;
+}
+
+.mp-toolbar-group--compact .mp-selected-counter {
+  margin-left: 2px;
+  font-size: 13px;
+}
+
 .mp-selection-toolbar {
   width: 100%;
   column-gap: 16px;
+}
+
+.mp-selection-toolbar-right {
+  margin-left: auto;
+  justify-content: flex-end;
 }
 
 .mp-selected-counter {
@@ -176,7 +217,8 @@ body,
 .mp-desktop-only-hint {
   display: none;
   opacity: 0.7;
-  margin-left: auto;
+  margin-left: 10px;
+  margin-right: 12px;
   white-space: nowrap;
 }
 
@@ -416,6 +458,33 @@ body,
   justify-content: space-between;
   gap: 12px;
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
+}
+
+.mp-sticky-action-counter {
+  white-space: nowrap;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.mp-primary-action-btn {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
+@media (max-width: 767px) {
+  .mp-sticky-action-bar {
+    padding: 10px 12px;
+    gap: 8px;
+  }
+
+  .mp-primary-action-btn--hint {
+    --vkui--size_button_base_medium_padding_horizontal--regular: 10px;
+  }
+
+  .mp-primary-action-btn--hint .vkuiButton__content {
+    font-size: 13px !important;
+  }
 }
 
 .mp-scroll-top-dock {

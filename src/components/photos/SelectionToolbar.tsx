@@ -1,4 +1,5 @@
-import { Button, Footnote, Text } from '@vkontakte/vkui';
+import { Button, Counter, Footnote, Text } from '@vkontakte/vkui';
+import { Icon20FilterOutline } from '@vkontakte/icons';
 import { useI18n } from '../../i18n';
 
 interface SelectionToolbarProps {
@@ -7,11 +8,15 @@ interface SelectionToolbarProps {
   selectedCount: number;
   allSelected: boolean;
   isDuplicatesView: boolean;
+  activeFiltersCount?: number;
+  hasCustomSort?: boolean;
+  compact?: boolean;
   disabled: boolean;
   onToggleAll: () => void;
   onTogglePage: () => void;
   onToggleVisible: () => void;
   onClearSelection: () => void;
+  onOpenFilterSort?: () => void;
 }
 
 export function SelectionToolbar({
@@ -20,17 +25,23 @@ export function SelectionToolbar({
   selectedCount,
   allSelected,
   isDuplicatesView,
+  activeFiltersCount = 0,
+  hasCustomSort = false,
+  compact = false,
   disabled,
   onToggleAll,
   onTogglePage,
   onToggleVisible,
   onClearSelection,
+  onOpenFilterSort,
 }: SelectionToolbarProps) {
   const { t } = useI18n();
 
+  const filterBadgeCount = activeFiltersCount + (hasCustomSort ? 1 : 0);
+
   return (
     <div className="mp-toolbar-row mp-selection-toolbar">
-      <div className="mp-toolbar-group">
+      <div className={compact ? 'mp-toolbar-group mp-toolbar-group--compact' : 'mp-toolbar-group'}>
         <Button
           size="s"
           mode={allSelected ? 'primary' : 'secondary'}
@@ -50,7 +61,7 @@ export function SelectionToolbar({
               disabled={disabled || pageTotal === 0}
               onClick={onTogglePage}
             >
-              {t('selectPage')}
+              {compact ? t('selectPageShort') : t('selectPage')}
             </Button>
             <Button
               size="s"
@@ -59,7 +70,7 @@ export function SelectionToolbar({
               disabled={disabled || pageTotal === 0}
               onClick={onToggleVisible}
             >
-              {t('selectVisible')}
+              {compact ? t('selectVisibleShort') : t('selectVisible')}
             </Button>
           </>
         )}
@@ -81,16 +92,42 @@ export function SelectionToolbar({
           title={t('tooltipSelectedCounter')}
           className="mp-selected-counter"
         >
-          {t('selectedCounter')}:{' '}
+          {compact ? t('selectedCounterShort') : t('selectedCounter')}:{' '}
           {allSelected
             ? `${t('allAlbumSelectedLabel')} (${totalAlbumCount})`
             : isDuplicatesView
-              ? `${selectedCount} / ${totalAlbumCount}`
-              : `${selectedCount} / ${pageTotal}`}
+              ? compact
+                ? `${selectedCount}/${totalAlbumCount}`
+                : `${selectedCount} / ${totalAlbumCount}`
+              : compact
+                ? `${selectedCount}/${pageTotal}`
+                : `${selectedCount} / ${pageTotal}`}
         </Text>
+
+        <Footnote className="mp-desktop-only-hint">{t('shiftClickHint')}</Footnote>
       </div>
 
-      <Footnote className="mp-desktop-only-hint">{t('shiftClickHint')}</Footnote>
+      {onOpenFilterSort && (
+        <div className="mp-toolbar-group mp-selection-toolbar-right">
+          <Button
+            size="s"
+            mode={filterBadgeCount > 0 ? 'primary' : 'secondary'}
+            title={t('tooltipFilterSort')}
+            before={<Icon20FilterOutline />}
+            after={
+              filterBadgeCount > 0 ? (
+                <Counter size="s" mode="contrast">
+                  {filterBadgeCount}
+                </Counter>
+              ) : undefined
+            }
+            disabled={disabled || allSelected}
+            onClick={onOpenFilterSort}
+          >
+            {t('filterSortBtn')}
+          </Button>
+        </div>
+      )}
     </div>
   );
 }

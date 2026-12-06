@@ -44,6 +44,7 @@ export const ru = {
   actionReorder: 'Переупорядочить',
   actionExport: 'Сохранить',
   actionSelectDst: 'Выберите альбом назначения',
+  actionSelectDstShort: 'Выберите альбом куда',
 
   // Create Album Modal
   createAlbumTitle: 'Создать альбом',
@@ -60,17 +61,22 @@ export const ru = {
 
   // Pagination
   pageLabel: 'Страница',
+  pageLabelShort: 'Стр',
   pagePrev: 'Предыдущая страница',
   pageNext: 'Следующая страница',
   pageRefresh: 'Обновить',
+  pageRefreshShort: 'Обн',
   pageDirtyHint: 'Страница изменена',
 
   // Selection
   selectAll: 'Все',
   selectPage: 'Страница',
+  selectPageShort: 'Стр',
   selectVisible: 'Текущие',
+  selectVisibleShort: 'Текущ',
   clearSelection: 'Сбросить',
   selectedCounter: 'Выбрано',
+  selectedCounterShort: 'Выбр',
   allAlbumSelectedLabel: 'весь альбом',
   shiftClickHint: 'Shift+клик выделяет диапазон',
   mobileRangeHint: 'Удерживайте нажатие на фото, чтобы выделить диапазон',
@@ -78,6 +84,7 @@ export const ru = {
 
   // Filter & Sort
   filterSortBtn: 'Фильтр и сортировка',
+  filterSortBtnShort: 'Фильтр и сорт.',
   filterSortTitle: 'Фильтр и сортировка',
   sortSectionTitle: 'Сортировка',
   sortRuleLabel: 'Порядок фотографий',
@@ -176,6 +183,7 @@ export const ru = {
 
   // Duplicate Search & Export
   dupSearchBtn: 'Поиск дубликатов',
+  dupSearchBtnShort: 'Поиск дублей',
   dupModalTitle: 'Поиск дубликатов',
   dupScopeSingle: 'Поиск только в выбранном альбоме',
   dupScopeAll: 'Поиск по всем альбомам и Сохранённым (выберите альбом в «Откуда», чтобы искать только в нём).',

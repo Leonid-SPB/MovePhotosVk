@@ -343,11 +343,13 @@ describe('App Phase 4 & 5 workspace', () => {
     );
   });
 
-  it('renders dedicated tools panel after album selection, then paginator above selection toolbar', async () => {
+  it('keeps paginator above selection/filter on desktop and uses a dedicated tools panel on mobile', async () => {
     const bridge = createMockVkBridge(100001);
-    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+    const { unmount } = render(
+      <App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />,
+    );
 
-    const srcAlbumInput = await screen.findByLabelText('Откуда');
+    await screen.findByLabelText('Откуда');
 
     // Paginator controls are visible even with no source album selected, and inactive
     const prevBtn = screen.getByRole('button', { name: 'Предыдущая страница' });
@@ -361,21 +363,25 @@ describe('App Phase 4 & 5 workspace', () => {
     expect(pageInput).toHaveValue('0 / 0');
     expect(refreshBtn).toBeDisabled();
 
-    // Order: Album Selection -> Tools panel (Find Duplicates & Filter/Sort) -> Paginator -> Selection
-    const dupBtn = screen.getByRole('button', { name: 'Поиск дубликатов' });
+    // Desktop: Undo is before the title; Language & Help are after the title
+    const desktopTitle = screen.getByText('Перенос Фото 4.0');
+    const desktopUndoBtn = screen.getByRole('button', { name: 'История / Отмена' });
+    const desktopLangBtn = screen.getByRole('button', { name: 'Русский' });
+    const desktopHelpBtn = screen.getByRole('button', { name: 'Справка' });
+    expect(
+      Boolean(desktopUndoBtn.compareDocumentPosition(desktopTitle) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(desktopTitle.compareDocumentPosition(desktopLangBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(desktopTitle.compareDocumentPosition(desktopHelpBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+
+    // Desktop: Paginator (with Find Duplicates) appears BEFORE Selection (with Filter & Sort)
     const filterBtn = screen.getByRole('button', { name: 'Фильтр и сортировка' });
-    const selectAllBtn = screen.getByRole('button', { name: 'Все' });
     expect(
-      Boolean(srcAlbumInput.compareDocumentPosition(dupBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
-    expect(
-      Boolean(dupBtn.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
-    expect(
-      Boolean(filterBtn.compareDocumentPosition(prevBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
-    ).toBe(true);
-    expect(
-      Boolean(prevBtn.compareDocumentPosition(selectAllBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+      Boolean(prevBtn.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
 
     // Selecting an album activates Refresh while keeping prev/next disabled for a 1-page album
@@ -384,6 +390,66 @@ describe('App Phase 4 & 5 workspace', () => {
       expect(screen.getByRole('button', { name: 'Обновить' })).not.toBeDisabled();
       expect(screen.getByRole('combobox', { name: 'Страница' })).toHaveValue('1 / 1');
     });
+
+    // Mobile (Android WebView): Language & Help move to the left (before title) and right side reserves space for VK overlay;
+    // dedicated Tools panel (Find Duplicates & Filter/Sort) appears between Album Selection and Paginator
+    unmount();
+    useWorkspaceStore.getState().resetStore();
+    const { container } = render(
+      <App
+        bridgeOverride={createMockVkBridge(100001)}
+        launchParamsOverride={{ ...mockLaunchParams, vkPlatform: 'mobile_android' }}
+      />,
+    );
+
+    const mobileSrcInput = await screen.findByLabelText('Откуда');
+    const mobileTitle = screen.getByText('Перенос Фото 4.0');
+    const mobileUndoBtn = screen.getByRole('button', { name: 'История / Отмена' });
+    const mobileLangBtn = screen.getByRole('button', { name: 'Русский' });
+    const mobileHelpBtn = screen.getByRole('button', { name: 'Справка' });
+
+    expect(
+      Boolean(mobileUndoBtn.compareDocumentPosition(mobileTitle) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(mobileLangBtn.compareDocumentPosition(mobileTitle) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(mobileHelpBtn.compareDocumentPosition(mobileTitle) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    const headerAfterSlot = container.querySelector('.vkuiPanelHeader__after') as HTMLElement | null;
+    expect(headerAfterSlot).not.toBeNull();
+    expect(headerAfterSlot?.style.minWidth).toBe('90px');
+    expect(headerAfterSlot?.childElementCount).toBe(0);
+
+    const mobileDupBtn = screen.getByRole('button', { name: 'Поиск дублей' });
+    const mobileFilterBtn = screen.getByRole('button', { name: 'Фильтр и сорт.' });
+    const mobilePrevBtn = screen.getByRole('button', { name: 'Предыдущая страница' });
+    const mobileRefreshBtn = screen.getByRole('button', { name: 'Обн' });
+    const mobileSelectAllBtn = screen.getByRole('button', { name: 'Все' });
+    const mobileSelectPageBtn = screen.getByRole('button', { name: 'Стр' });
+    const mobileSelectVisibleBtn = screen.getByRole('button', { name: 'Текущ' });
+    const mobileSelectDstBtn = screen.getByRole('button', { name: 'Выберите альбом куда' });
+
+    expect(screen.getByText('Стр:')).toBeInTheDocument();
+    expect(mobileRefreshBtn).toBeInTheDocument();
+    expect(mobileSelectPageBtn).toBeInTheDocument();
+    expect(mobileSelectVisibleBtn).toBeInTheDocument();
+    expect(mobileSelectDstBtn).toBeInTheDocument();
+    expect(screen.getAllByText('Выбр: 0/0').length).toBeGreaterThanOrEqual(2);
+
+    expect(
+      Boolean(mobileSrcInput.compareDocumentPosition(mobileDupBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(mobileDupBtn.compareDocumentPosition(mobileFilterBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(mobileFilterBtn.compareDocumentPosition(mobilePrevBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+    expect(
+      Boolean(mobilePrevBtn.compareDocumentPosition(mobileSelectAllBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
   });
 
   it('renders custom unavailable fallback card in fullscreen lightbox for photos without image URLs', async () => {

@@ -46,6 +46,7 @@ export const en: Record<TranslationKey, string> = {
   actionReorder: 'Reorder',
   actionExport: 'Save',
   actionSelectDst: 'Select destination album',
+  actionSelectDstShort: 'Select target album',
 
   // Create Album Modal
   createAlbumTitle: 'Create Album',
@@ -62,17 +63,22 @@ export const en: Record<TranslationKey, string> = {
 
   // Pagination
   pageLabel: 'Page',
+  pageLabelShort: 'Page',
   pagePrev: 'Previous page',
   pageNext: 'Next page',
   pageRefresh: 'Refresh',
+  pageRefreshShort: 'Refresh',
   pageDirtyHint: 'Page modified',
 
   // Selection
   selectAll: 'All',
   selectPage: 'Page',
+  selectPageShort: 'Page',
   selectVisible: 'Visible',
+  selectVisibleShort: 'Visible',
   clearSelection: 'Clear',
   selectedCounter: 'Selected',
+  selectedCounterShort: 'Sel',
   allAlbumSelectedLabel: 'entire album',
   shiftClickHint: 'Shift+click selects a range',
   mobileRangeHint: 'Press and hold a photo to select a range',
@@ -80,6 +86,7 @@ export const en: Record<TranslationKey, string> = {
 
   // Filter & Sort
   filterSortBtn: 'Filter & Sort',
+  filterSortBtnShort: 'Filter & Sort',
   filterSortTitle: 'Filter & Sort',
   sortSectionTitle: 'Sorting',
   sortRuleLabel: 'Photo order',
@@ -178,6 +185,7 @@ export const en: Record<TranslationKey, string> = {
 
   // Duplicate Search & Export
   dupSearchBtn: 'Find Duplicates',
+  dupSearchBtnShort: 'Find Duplicates',
   dupModalTitle: 'Duplicate Image Search',
   dupScopeSingle: 'Scanning selected album only',
   dupScopeAll: 'Scanning all albums & Saved (select a source album in "From" to scan only that album).',
