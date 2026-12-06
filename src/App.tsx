@@ -374,7 +374,7 @@ function AppContent({
       return;
     }
 
-    if (actionMode === 'reorder' && typeof store.srcAlbum === 'number') {
+    if (actionMode === 'reorder' && typeof store.srcAlbum === 'number' && store.srcAlbum > 0) {
       const unchanged = store.sortRule === 'byOrder' && !store.reverseOrder;
       if (unchanged || store.totalPhotosCount < 2) {
         store.setWarning(t('reorderUnchangedNote'));
@@ -382,12 +382,15 @@ function AppContent({
       }
 
       const { previousPhotoIds, orderedPhotoIds } = await store.prepareReorderLists(runtime);
-      if (orderedPhotoIds.length < 2) {
+      const alreadyInOrder =
+        orderedPhotoIds.length === previousPhotoIds.length &&
+        orderedPhotoIds.every((id, idx) => id === previousPhotoIds[idx]);
+      if (orderedPhotoIds.length < 2 || alreadyInOrder) {
         store.setWarning(t('reorderUnchangedNote'));
         return;
       }
 
-      await runReorderTask({
+      const outcome = await runReorderTask({
         ownerId: store.ownerId,
         albumId: store.srcAlbum,
         albumTitle: getAlbumLabel(store.srcAlbum),
@@ -398,7 +401,11 @@ function AppContent({
         label: t('taskTypeReorder'),
       });
 
-      await store.refreshCurrentPage(runtime);
+      if (outcome.snapshot.status === 'completed') {
+        await store.resetOrderToAlbumDefault(runtime);
+      } else {
+        await store.refreshCurrentPage(runtime);
+      }
       await refreshTaskStorage();
       return;
     }
@@ -560,9 +567,17 @@ function AppContent({
       store.clearMessages();
       const label =
         record.type === 'move' ? t('taskTypeUndoMove') : t('taskTypeUndoReorder');
-      await executeUndoRecord(record, runtime.endpoints, runtime.taskEngine, runtime.taskDb, label);
+      const outcome = await executeUndoRecord(
+        record,
+        runtime.endpoints,
+        runtime.taskEngine,
+        runtime.taskDb,
+        label,
+      );
       await store.refreshAlbums(runtime);
-      if (store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
+      if (record.type === 'reorder' && outcome.snapshot.status === 'completed') {
+        await store.resetOrderToAlbumDefault(runtime);
+      } else if (store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
         await store.refreshCurrentPage(runtime);
       }
       await refreshTaskStorage();
@@ -574,6 +589,7 @@ function AppContent({
     async (checkpoint: TaskCheckpoint) => {
       if (!runtime || isTaskBusy) return;
       store.clearMessages();
+      let resetAlbumOrder = false;
       if (checkpoint.type === 'move_selected') {
         await resumeMoveSelectedCheckpoint(
           checkpoint,
@@ -589,23 +605,28 @@ function AppContent({
           t('taskTypeMoveAll'),
         );
       } else if (checkpoint.type === 'reorder') {
-        await resumeReorderCheckpoint(
+        const outcome = await resumeReorderCheckpoint(
           checkpoint,
           runtime.endpoints,
           runtime.taskEngine,
           t('taskTypeReorder'),
         );
+        resetAlbumOrder = outcome.snapshot.status === 'completed';
       } else if (checkpoint.type === 'undo_move' || checkpoint.type === 'undo_reorder') {
-        await resumeUndoCheckpoint(
+        const outcome = await resumeUndoCheckpoint(
           checkpoint,
           runtime.endpoints,
           runtime.taskEngine,
           runtime.taskDb,
           checkpoint.type === 'undo_move' ? t('taskTypeUndoMove') : t('taskTypeUndoReorder'),
         );
+        resetAlbumOrder =
+          checkpoint.type === 'undo_reorder' && outcome.snapshot.status === 'completed';
       }
       await store.refreshAlbums(runtime);
-      if (store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
+      if (resetAlbumOrder) {
+        await store.resetOrderToAlbumDefault(runtime);
+      } else if (store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
         await store.refreshCurrentPage(runtime);
       }
       await refreshTaskStorage();
@@ -645,6 +666,35 @@ function AppContent({
     (actionMode === 'reorder'
       ? store.totalPhotosCount >= 2
       : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0));
+
+  const duplicateModalSettings = useMemo<DuplicateScanSettings>(
+    () => ({
+      similarityThreshold: store.preferences.duplicateSimilarityThreshold,
+      keepRuleOrder: store.preferences.duplicateKeepRuleOrder,
+      keepDatePreference: store.preferences.duplicateKeepDatePreference,
+      includeWallProfile: matchingScanCache
+        ? matchingScanCache.includeWallProfile
+        : store.preferences.duplicateIncludeWallProfile,
+    }),
+    [
+      store.preferences.duplicateSimilarityThreshold,
+      store.preferences.duplicateKeepRuleOrder,
+      store.preferences.duplicateKeepDatePreference,
+      store.preferences.duplicateIncludeWallProfile,
+      matchingScanCache,
+    ],
+  );
+
+  const handleDuplicateRulesChange = useCallback(
+    (next: {
+      keepRuleOrder: DuplicateScanSettings['keepRuleOrder'];
+      keepDatePreference: DuplicateScanSettings['keepDatePreference'];
+    }) => {
+      if (!runtime) return;
+      void store.updateDuplicatePreferences(runtime, next);
+    },
+    [runtime, store],
+  );
 
   const isLoading = bootPhase === 'init' || bootPhase === 'auth';
 
@@ -690,16 +740,10 @@ function AppContent({
         }
         hasCachedScan={matchingScanCache !== null}
         cachedIncludeWallProfile={matchingScanCache?.includeWallProfile ?? false}
-        settings={{
-          similarityThreshold: store.preferences.duplicateSimilarityThreshold,
-          keepRuleOrder: store.preferences.duplicateKeepRuleOrder,
-          keepDatePreference: store.preferences.duplicateKeepDatePreference,
-          includeWallProfile: matchingScanCache
-            ? matchingScanCache.includeWallProfile
-            : store.preferences.duplicateIncludeWallProfile,
-        }}
+        settings={duplicateModalSettings}
         busy={isTaskBusy}
         onClose={() => setActiveModal(null)}
+        onRulesChange={handleDuplicateRulesChange}
         onStartScan={(settings, forceRescan) =>
           void handleStartDuplicateScan(settings, forceRescan)
         }

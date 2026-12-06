@@ -39,6 +39,10 @@ interface DuplicateSettingsModalProps {
   settings: DuplicateScanSettings;
   busy: boolean;
   onClose: () => void;
+  onRulesChange?: (next: {
+    keepRuleOrder: DuplicateKeepCriterion[];
+    keepDatePreference: DuplicateDatePreference;
+  }) => void;
   onStartScan: (settings: DuplicateScanSettings, forceRescan?: boolean) => void;
 }
 
@@ -66,6 +70,7 @@ export function DuplicateSettingsModal({
   settings,
   busy,
   onClose,
+  onRulesChange,
   onStartScan,
 }: DuplicateSettingsModalProps) {
   const { t } = useI18n();
@@ -80,12 +85,24 @@ export function DuplicateSettingsModal({
   );
   const [includeWallProfile, setIncludeWallProfile] = useState(settings.includeWallProfile);
 
+  const settingsRuleOrderKey = settings.keepRuleOrder.join(',');
+
   useEffect(() => {
     setThresholdPct(toHalfPercent(settings.similarityThreshold));
+  }, [settings.similarityThreshold]);
+
+  useEffect(() => {
     setKeepRuleOrder(normalizeDuplicateKeepOrder(settings.keepRuleOrder));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settingsRuleOrderKey]);
+
+  useEffect(() => {
     setKeepDatePreference(settings.keepDatePreference);
+  }, [settings.keepDatePreference]);
+
+  useEffect(() => {
     setIncludeWallProfile(settings.includeWallProfile);
-  }, [settings]);
+  }, [settings.includeWallProfile]);
 
   const canUseCache =
     hasCachedScan && (scopeAlbumTitle !== null || includeWallProfile === cachedIncludeWallProfile);
@@ -100,9 +117,22 @@ export function DuplicateSettingsModal({
 
   const rulesAreDefault = isDefaultRuleConfig(keepRuleOrder, keepDatePreference);
 
+  const handleOrderChange = (nextOrder: DuplicateKeepCriterion[]) => {
+    const normalized = normalizeDuplicateKeepOrder(nextOrder);
+    setKeepRuleOrder(normalized);
+    onRulesChange?.({ keepRuleOrder: normalized, keepDatePreference });
+  };
+
+  const handleDatePreferenceChange = (nextPref: DuplicateDatePreference) => {
+    setKeepDatePreference(nextPref);
+    onRulesChange?.({ keepRuleOrder, keepDatePreference: nextPref });
+  };
+
   const handleResetRules = () => {
-    setKeepRuleOrder([...DEFAULT_DUPLICATE_KEEP_ORDER]);
+    const defaultOrder = [...DEFAULT_DUPLICATE_KEEP_ORDER];
+    setKeepRuleOrder(defaultOrder);
     setKeepDatePreference('older');
+    onRulesChange?.({ keepRuleOrder: defaultOrder, keepDatePreference: 'older' });
   };
 
   const handleSubmit = (forceRescan: boolean) => {
@@ -183,8 +213,8 @@ export function DuplicateSettingsModal({
           <KeepRuleBuilder
             order={keepRuleOrder}
             datePreference={keepDatePreference}
-            onChange={setKeepRuleOrder}
-            onDatePreferenceChange={setKeepDatePreference}
+            onChange={handleOrderChange}
+            onDatePreferenceChange={handleDatePreferenceChange}
           />
         </FormItem>
 

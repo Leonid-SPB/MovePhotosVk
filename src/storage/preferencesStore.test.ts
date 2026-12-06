@@ -66,4 +66,54 @@ describe('PreferencesStore', () => {
     expect(parsed?.filters.minLikes).toBeNull();
     expect(parsed?.filters.textQuery).toBe('cats');
   });
+
+  it('persists duplicate keep rule order and date preference in order even under rapid sequential saves', async () => {
+    const base = createMockVkBridge(100001);
+    const writes: string[] = [];
+    let callCount = 0;
+
+    // Make the first VK storageSet slower than the second to verify serialized write ordering
+    const slowFirstBridge: VkBridgeAdapter = {
+      ...base,
+      storageSet: vi.fn(async (key, value) => {
+        const idx = ++callCount;
+        if (idx === 1) {
+          await new Promise((r) => setTimeout(r, 25));
+        }
+        writes.push(value);
+        await base.storageSet(key, value);
+      }),
+    };
+
+    const store = new PreferencesStore(slowFirstBridge);
+    const first = {
+      ...DEFAULT_PREFERENCES,
+      duplicateKeepRuleOrder: ['highestRes', 'mostLikes', 'mostComments', 'oldest'] as const,
+      duplicateKeepDatePreference: 'older' as const,
+    };
+    const second = {
+      ...DEFAULT_PREFERENCES,
+      duplicateKeepRuleOrder: ['oldest', 'highestRes', 'mostLikes', 'mostComments'] as const,
+      duplicateKeepDatePreference: 'newer' as const,
+      duplicateSimilarityThreshold: 0.03,
+      duplicateIncludeWallProfile: true,
+    };
+
+    await Promise.all([
+      store.save({ ...first, duplicateKeepRuleOrder: [...first.duplicateKeepRuleOrder] }),
+      store.save({ ...second, duplicateKeepRuleOrder: [...second.duplicateKeepRuleOrder] }),
+    ]);
+
+    expect(writes.length).toBe(2);
+    const reloaded = await store.load();
+    expect(reloaded.duplicateKeepRuleOrder).toEqual([
+      'oldest',
+      'highestRes',
+      'mostLikes',
+      'mostComments',
+    ]);
+    expect(reloaded.duplicateKeepDatePreference).toBe('newer');
+    expect(reloaded.duplicateSimilarityThreshold).toBe(0.03);
+    expect(reloaded.duplicateIncludeWallProfile).toBe(true);
+  });
 });

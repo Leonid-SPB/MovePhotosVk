@@ -188,4 +188,63 @@ describe('undoService', () => {
     expect(restored).toEqual(before);
     expect(await taskDb.listUndoRecords()).toEqual([]);
   });
+
+  it('resumes an interrupted multi-batch Reorder Undo without repeating completed batches', async () => {
+    const base = createMockVkBridge(100001);
+    let executeCalls = 0;
+    const appliedBatches: Array<{ after: number; ids: number[] }> = [];
+
+    const flakyBridge: VkBridgeAdapter = {
+      ...base,
+      callApiMethod: vi.fn((method, params) => {
+        if (method === 'execute') {
+          executeCalls++;
+          const code = String(params.code ?? '');
+          const afterMatch = /pida=(\d+)/.exec(code);
+          const listMatch = /phl=\[([\d,]+)\]/.exec(code);
+          const after = Number(afterMatch?.[1] ?? 0);
+          const ids = (listMatch?.[1] ?? '').split(',').map((s) => Number(s));
+
+          if (executeCalls === 2) {
+            return Promise.reject({
+              error_data: { error_code: 100, error_msg: 'Simulated reorder undo interruption' },
+            });
+          }
+
+          appliedBatches.push({ after, ids });
+          return Promise.resolve({ count: ids.length, last_id: ids[ids.length - 1] ?? after });
+        }
+        return base.callApiMethod(method, params);
+      }),
+    };
+
+    const { endpoints, taskDb, taskEngine } = createHarness(flakyBridge);
+
+    // 40 photos -> anchor + 25 + 14
+    const originalOrder = Array.from({ length: 40 }, (_, i) => 6000 + i);
+    const undoRec = createReorderUndoRecord({
+      ownerId: 100001,
+      albumId: 102,
+      albumTitle: 'Archive',
+      previousPhotoIds: originalOrder,
+    })!;
+    await taskDb.pushUndoRecord(undoRec);
+
+    const firstAttempt = await executeUndoRecord(undoRec, endpoints, taskEngine, taskDb);
+    expect(firstAttempt.snapshot.status).toBe('failed');
+    expect(firstAttempt.restoredCount).toBe(26);
+
+    const checkpoints = await taskDb.listCheckpoints(100001);
+    expect(checkpoints.length).toBe(1);
+    expect(checkpoints[0]?.type).toBe('undo_reorder');
+
+    const resumed = await resumeUndoCheckpoint(checkpoints[0]!, endpoints, taskEngine, taskDb);
+    expect(resumed.snapshot.status).toBe('completed');
+    expect(resumed.restoredCount).toBe(40);
+    expect(appliedBatches.length).toBe(2);
+    expect(appliedBatches[0]).toEqual({ after: 6000, ids: originalOrder.slice(1, 26) });
+    expect(appliedBatches[1]).toEqual({ after: 6025, ids: originalOrder.slice(26, 40) });
+    expect(await taskDb.listCheckpoints(100001)).toEqual([]);
+    expect(await taskDb.listUndoRecords(100001)).toEqual([]);
+  });
 });

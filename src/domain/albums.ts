@@ -67,7 +67,8 @@ export function getPrimaryActionMode(
     return 'export';
   }
   if (typeof srcAlbum === 'number' && typeof dstAlbum === 'number' && srcAlbum === dstAlbum) {
-    return 'reorder';
+    // VK API photos.reorderPhotos only supports regular albums (id > 0), not service albums like Wall (-7)
+    return srcAlbum > 0 ? 'reorder' : 'none';
   }
   return 'move';
 }

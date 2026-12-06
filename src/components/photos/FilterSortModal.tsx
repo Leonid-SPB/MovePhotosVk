@@ -141,6 +141,7 @@ export function FilterSortModal({
         <Group header={<Header>{t('sortSectionTitle')}</Header>}>
           <FormItem top={t('sortRuleLabel')}>
             <CustomSelect
+              key={`sort-${t('sortByOrder')}`}
               slotProps={{
                 select: { id: 'mp-sort-rule-select', name: 'sortRule' },
                 input: { id: 'mp-sort-rule-input', 'aria-label': t('sortRuleLabel') },
@@ -191,6 +192,7 @@ export function FilterSortModal({
         {isDuplicatesView && albums.length > 0 && (
           <FormItem top={t('filterDupAlbumLabel')}>
             <CustomSelect
+              key={`dup-album-${t('filterDupAlbumAll')}`}
               slotProps={{
                 select: { id: 'mp-dup-album-select', name: 'dupAlbumId' },
                 input: { id: 'mp-dup-album-input', 'aria-label': t('filterDupAlbumLabel') },

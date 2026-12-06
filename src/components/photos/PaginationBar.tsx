@@ -118,6 +118,7 @@ export function PaginationBar({
 
       <div className="mp-page-select">
         <CustomSelect
+          key={`page-${pagesCount}`}
           title={t('tooltipPageSelect')}
           slotProps={{
             select: {

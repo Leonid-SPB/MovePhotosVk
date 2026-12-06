@@ -57,6 +57,9 @@ describe('App Phase 4 & 5 workspace', () => {
 
     await waitFor(() => {
       expect(screen.getAllByRole('checkbox').length).toBe(14);
+      // Verify CustomSelect input display labels reflect updated album counts immediately
+      expect(screen.getByLabelText('Откуда')).toHaveValue('Travel 2025 (14)');
+      expect(screen.getByLabelText('Куда')).toHaveValue('Archive (9)');
     });
 
     // Open Undo History modal and undo the 4-photo batch move
@@ -67,6 +70,8 @@ describe('App Phase 4 & 5 workspace', () => {
     await waitFor(
       () => {
         expect(screen.getAllByRole('checkbox').length).toBe(18);
+        expect(screen.getByLabelText('Откуда')).toHaveValue('Travel 2025 (18)');
+        expect(screen.getByLabelText('Куда')).toHaveValue('Archive (5)');
       },
       { timeout: 4000 },
     );
@@ -254,5 +259,74 @@ describe('App Phase 4 & 5 workspace', () => {
     await waitFor(() => {
       expect(screen.queryByText('Добавьте приложение в избранное')).not.toBeInTheDocument();
     });
+  });
+
+  it('persists duplicate keep rule edits immediately without requiring a new scan', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    await screen.findByLabelText('Откуда');
+
+    // Open Duplicate Settings modal
+    fireEvent.click(screen.getByRole('button', { name: 'Поиск дубликатов' }));
+    expect(await screen.findByText('Умное выделение («Все»): приоритет сохранения')).toBeInTheDocument();
+
+    // Toggle Upload Date preference to "Новее" and close modal without scanning
+    fireEvent.click(screen.getByRole('button', { name: 'Новее' }));
+
+    await waitFor(async () => {
+      const stored = await bridge.storageGet(['mp4_prefs_v1']);
+      const parsed = JSON.parse(stored.mp4_prefs_v1 ?? '{}') as {
+        duplicateKeepDatePreference?: string;
+      };
+      expect(parsed.duplicateKeepDatePreference).toBe('newer');
+    });
+  });
+
+  it('reorders an album on VK, resets sort order to album order, and restores original order on Undo', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    // Select Archive (5 photos: ids 1300..1304) in both From and To
+    await selectCustomOption('Откуда', /Archive/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(5);
+    });
+    await selectCustomOption('Куда', /Archive/);
+
+    // Enable Reverse Order via Filter & Sort modal
+    fireEvent.click(screen.getByRole('button', { name: 'Фильтр и сортировка' }));
+    const reverseToggle = await screen.findByLabelText('Обратный порядок');
+    fireEvent.click(reverseToggle);
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
+
+    // Trigger Reorder
+    const reorderBtn = await screen.findByRole('button', { name: 'Переупорядочить' });
+    fireEvent.click(reorderBtn);
+
+    // Wait for reorder to finish and reset sort/reverse back to album default
+    await waitFor(
+      () => {
+        const state = useWorkspaceStore.getState();
+        expect(state.sortRule).toBe('byOrder');
+        expect(state.reverseOrder).toBe(false);
+        expect(state.pagePhotos.map((p) => p.id)).toEqual([1304, 1303, 1302, 1301, 1300]);
+      },
+      { timeout: 4000 },
+    );
+
+    // Undo the reorder via Undo History modal and verify original order is restored
+    fireEvent.click(screen.getByRole('button', { name: 'История / Отмена' }));
+    const undoBtn = await screen.findByRole('button', { name: 'Отменить' });
+    fireEvent.click(undoBtn);
+
+    await waitFor(
+      () => {
+        expect(useWorkspaceStore.getState().pagePhotos.map((p) => p.id)).toEqual([
+          1300, 1301, 1302, 1303, 1304,
+        ]);
+      },
+      { timeout: 4000 },
+    );
   });
 });

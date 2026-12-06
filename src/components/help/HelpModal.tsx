@@ -37,7 +37,7 @@ export function HelpModal({ id, onClose, onOpenLink }: HelpModalProps) {
             </PanelHeaderButton>
           }
         >
-          {t('helpTitle')}
+          <span className="mp-modal-title">{t('helpTitle')}</span>
         </ModalPageHeader>
       }
     >
@@ -74,6 +74,12 @@ export function HelpModal({ id, onClose, onOpenLink }: HelpModalProps) {
       <Group header={<Header>{t('helpTasksUndoTitle')}</Header>}>
         <Div>
           <Text>{t('helpTasksUndoBody')}</Text>
+        </Div>
+      </Group>
+
+      <Group header={<Header>{t('helpTipsTitle')}</Header>}>
+        <Div>
+          <Text>{t('helpTipsBody')}</Text>
         </Div>
       </Group>
 

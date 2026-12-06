@@ -50,6 +50,7 @@ describe('albums domain rules', () => {
     expect(getPrimaryActionMode(10, VIRTUAL_ALBUM_IDS.NONE)).toBe('none');
     expect(getPrimaryActionMode(10, VIRTUAL_ALBUM_IDS.EXPORT)).toBe('export');
     expect(getPrimaryActionMode(10, 10)).toBe('reorder');
+    expect(getPrimaryActionMode(SERVICE_ALBUM_IDS.WALL, SERVICE_ALBUM_IDS.WALL)).toBe('none');
     expect(getPrimaryActionMode(10, 20)).toBe('move');
 
     expect(checkAlbumOverflow(500, 9500).overflow).toBe(false);

@@ -144,6 +144,7 @@ export class PreferencesStore {
   private readonly bridge: VkBridgeAdapter;
   private readonly vkKey: string;
   private readonly localKey: string;
+  private writeChain: Promise<void> = Promise.resolve();
 
   constructor(
     bridge: VkBridgeAdapter,
@@ -195,11 +196,18 @@ export class PreferencesStore {
     const validated = parsePreferencesJson(json) ?? DEFAULT_PREFERENCES;
     this.writeLocal(json);
 
-    try {
-      await this.bridge.storageSet(this.vkKey, json);
-    } catch {
-      // Local cache already updated; do not crash UX on transient VK storage failure
-    }
+    // Serialize async VK Storage writes so rapid edits never land out of order
+    const writeTask = this.writeChain
+      .catch(() => undefined)
+      .then(async () => {
+        try {
+          await this.bridge.storageSet(this.vkKey, json);
+        } catch {
+          // Local cache already updated; do not crash UX on transient VK storage failure
+        }
+      });
+    this.writeChain = writeTask;
+    await writeTask;
 
     return validated;
   }

@@ -9,6 +9,7 @@ export interface ReorderCheckpointPayload {
   albumTitle: string;
   afterId: number;
   remainingPhotoIds: number[];
+  orderedPhotoIds?: number[];
   previousPhotoIds: number[];
   reorderedCount: number;
 }
@@ -78,13 +79,16 @@ export async function runReorderTask(options: ReorderTaskOptions): Promise<Reord
         const advanced = Math.min(batch.length, res.count);
         remaining.splice(0, advanced);
         reorderedCount += advanced;
-        afterId = res.lastId || batch[advanced - 1] || afterId;
+        if (advanced > 0) {
+          afterId = res.lastId || batch[advanced - 1] || afterId;
+        }
 
         const payload: ReorderCheckpointPayload = {
           albumId: options.albumId,
           albumTitle: options.albumTitle,
           afterId,
           remainingPhotoIds: [...remaining],
+          orderedPhotoIds: options.orderedPhotoIds,
           previousPhotoIds: options.previousPhotoIds,
           reorderedCount,
         };
@@ -122,7 +126,7 @@ export async function resumeReorderCheckpoint(
     ownerId: checkpoint.ownerId,
     albumId: payload.albumId,
     albumTitle: payload.albumTitle,
-    orderedPhotoIds: payload.previousPhotoIds,
+    orderedPhotoIds: payload.orderedPhotoIds ?? payload.previousPhotoIds,
     previousPhotoIds: payload.previousPhotoIds,
     initialAfterId: payload.afterId,
     initialRemainingIds: payload.remainingPhotoIds,

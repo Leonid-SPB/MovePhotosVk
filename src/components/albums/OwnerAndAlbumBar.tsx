@@ -84,11 +84,19 @@ export function OwnerAndAlbumBar({
     })),
   ];
 
+  // Key VKUI CustomSelect by the active option label so display text stays in sync
+  // when album photo counts or UI language change without changing the selected value.
+  const ownerSelectedLabel =
+    ownerOptions.find((o) => o.value === String(ownerId))?.label ?? String(ownerId);
+  const srcSelectedLabel = srcOptions.find((o) => o.value === srcValue)?.label ?? srcValue;
+  const dstSelectedLabel = dstOptions.find((o) => o.value === dstValue)?.label ?? dstValue;
+
   return (
     <Group>
       <FormItem top={t('ownerLabel')} bottom={t('sameOwnerHint')}>
         <div className="mp-row-inline">
           <CustomSelect
+            key={`owner-${ownerSelectedLabel}`}
             title={t('tooltipOwnerSelect')}
             slotProps={{
               select: {
@@ -130,6 +138,7 @@ export function OwnerAndAlbumBar({
             noPadding
           >
             <CustomSelect
+              key={`src-${ownerId}-${srcSelectedLabel}`}
               title={t('tooltipSrcAlbum')}
               slotProps={{
                 select: {
@@ -160,6 +169,7 @@ export function OwnerAndAlbumBar({
           >
             <div className="mp-row-inline">
               <CustomSelect
+                key={`dst-${ownerId}-${dstSelectedLabel}`}
                 title={t('tooltipDstAlbum')}
                 slotProps={{
                   select: {

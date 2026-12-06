@@ -99,13 +99,14 @@ interface WorkspaceState {
   setDuplicateResults: (groups: DuplicateGroup[], scanCache?: DuplicateScanCache | null) => void;
   updateDuplicatePreferences: (
     runtime: AppRuntime,
-    settings: {
+    settings: Partial<{
       similarityThreshold: number;
       keepRuleOrder: DuplicateKeepCriterion[];
       keepDatePreference: DuplicateDatePreference;
       includeWallProfile: boolean;
-    },
+    }>,
   ) => Promise<void>;
+  resetOrderToAlbumDefault: (runtime: AppRuntime) => Promise<void>;
   markWelcomed: (runtime: AppRuntime) => Promise<void>;
   dismissFavoriteReminder: (runtime: AppRuntime) => Promise<void>;
   setLanguagePreference: (runtime: AppRuntime, lang: 'ru' | 'en') => Promise<void>;
@@ -354,6 +355,26 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         errorMessage: err instanceof Error ? err.message : String(err),
       });
     }
+  }
+
+  function applyPreferencesPatch(
+    runtime: AppRuntime,
+    partial: Partial<UserPreferencesV1>,
+  ): Promise<UserPreferencesV1> {
+    const current = get().preferences;
+    const next: UserPreferencesV1 = {
+      ...current,
+      ...partial,
+      filters: partial.filters
+        ? { ...current.filters, ...partial.filters }
+        : current.filters,
+      dismissedTips: partial.dismissedTips
+        ? { ...current.dismissedTips, ...partial.dismissedTips }
+        : current.dismissedTips,
+    };
+    // Update Zustand synchronously so rapid sequential edits never clobber each other
+    set({ preferences: next });
+    return runtime.preferencesStore.save(next);
   }
 
   return {
@@ -750,43 +771,37 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     async updateDuplicatePreferences(runtime, settings) {
-      const prefs = await runtime.preferencesStore.patch(get().preferences, {
-        duplicateSimilarityThreshold: settings.similarityThreshold,
-        duplicateKeepRule: settings.keepRuleOrder[0] ?? 'mostLikes',
-        duplicateKeepRuleOrder: settings.keepRuleOrder,
-        duplicateKeepDatePreference: settings.keepDatePreference,
-        duplicateIncludeWallProfile: settings.includeWallProfile,
-      });
-      set({ preferences: prefs });
+      const partial: Partial<UserPreferencesV1> = {};
+      if (settings.similarityThreshold !== undefined) {
+        partial.duplicateSimilarityThreshold = settings.similarityThreshold;
+      }
+      if (settings.keepRuleOrder !== undefined) {
+        partial.duplicateKeepRuleOrder = [...settings.keepRuleOrder];
+        partial.duplicateKeepRule = settings.keepRuleOrder[0] ?? 'mostLikes';
+      }
+      if (settings.keepDatePreference !== undefined) {
+        partial.duplicateKeepDatePreference = settings.keepDatePreference;
+      }
+      if (settings.includeWallProfile !== undefined) {
+        partial.duplicateIncludeWallProfile = settings.includeWallProfile;
+      }
+      await applyPreferencesPatch(runtime, partial);
     },
 
-    async markWelcomed(runtime) {
-      if (get().preferences.welcomed) return;
-      const prefs = await runtime.preferencesStore.patch(get().preferences, {
-        welcomed: true,
-      });
-      set({ preferences: prefs });
-    },
-
-    async dismissFavoriteReminder(runtime) {
-      const prefs = await runtime.preferencesStore.patch(get().preferences, {
-        favoriteReminderDismissed: true,
-      });
-      set({ preferences: prefs });
-    },
-
-    async setLanguagePreference(runtime, lang) {
-      const prefs = await runtime.preferencesStore.patch(get().preferences, {
-        language: lang,
-      });
-      set({ preferences: prefs });
-    },
-
-    async setSortRule(runtime, rule) {
-      const prefs = await runtime.preferencesStore.patch(get().preferences, { sortRule: rule });
+    async resetOrderToAlbumDefault(runtime) {
+      const isSaved = get().srcAlbum === SERVICE_ALBUM_IDS.SAVED;
+      await applyPreferencesPatch(
+        runtime,
+        isSaved
+          ? { sortRule: 'byOrder', savedAlbumReverseOrder: false }
+          : { sortRule: 'byOrder', reverseOrder: false },
+      );
       set({
-        sortRule: rule,
-        preferences: prefs,
+        sortRule: 'byOrder',
+        reverseOrder: false,
+        pagesCache: {},
+        fullAlbumCache: null,
+        dirtyPage: false,
         selectedIds: [],
         allSelected: false,
         lastClickedIndex: null,
@@ -796,20 +811,45 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       }
     },
 
+    async markWelcomed(runtime) {
+      if (get().preferences.welcomed) return;
+      await applyPreferencesPatch(runtime, { welcomed: true });
+    },
+
+    async dismissFavoriteReminder(runtime) {
+      await applyPreferencesPatch(runtime, { favoriteReminderDismissed: true });
+    },
+
+    async setLanguagePreference(runtime, lang) {
+      await applyPreferencesPatch(runtime, { language: lang });
+    },
+
+    async setSortRule(runtime, rule) {
+      set({
+        sortRule: rule,
+        selectedIds: [],
+        allSelected: false,
+        lastClickedIndex: null,
+      });
+      await applyPreferencesPatch(runtime, { sortRule: rule });
+      if (get().srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
+        await loadCurrentAlbumPage(runtime, 0);
+      }
+    },
+
     async setReverseOrder(runtime, reverse) {
       const isSaved = get().srcAlbum === SERVICE_ALBUM_IDS.SAVED;
-      const prefs = await runtime.preferencesStore.patch(
-        get().preferences,
-        isSaved ? { savedAlbumReverseOrder: reverse } : { reverseOrder: reverse },
-      );
       set({
         reverseOrder: reverse,
-        preferences: prefs,
         pagesCache: {},
         selectedIds: [],
         allSelected: false,
         lastClickedIndex: null,
       });
+      await applyPreferencesPatch(
+        runtime,
+        isSaved ? { savedAlbumReverseOrder: reverse } : { reverseOrder: reverse },
+      );
       if (get().srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
         await loadCurrentAlbumPage(runtime, 0);
       }
@@ -828,16 +868,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     async setFilters(runtime, nextFilters) {
-      const prefs = await runtime.preferencesStore.patch(get().preferences, {
-        filters: nextFilters,
-      });
       set({
         filters: { ...nextFilters },
-        preferences: prefs,
         selectedIds: [],
         allSelected: false,
         lastClickedIndex: null,
       });
+      await applyPreferencesPatch(runtime, { filters: nextFilters });
       if (get().srcAlbum !== VIRTUAL_ALBUM_IDS.NONE) {
         await loadCurrentAlbumPage(runtime, 0);
       }

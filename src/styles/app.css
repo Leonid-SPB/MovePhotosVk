@@ -575,6 +575,16 @@ body,
   gap: 8px;
 }
 
+.mp-rule-header-row > span {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.mp-rule-header-row > button {
+  flex: 0 0 auto;
+  white-space: nowrap;
+}
+
 .mp-rule-date-toggle {
   display: inline-flex;
   align-items: center;
