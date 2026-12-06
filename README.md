@@ -1,6 +1,6 @@
 # Move Photos 4.0 — VK Mini App for Photo Management
 
-![Logo](https://github.com/Leonid-SPB/MovePhotosVk/blob/master/doc/icons/logo75.jpg "Logo")
+![Move Photos 4.0 Logo](doc/publishing/icon_150.png)
 
 Modern VK Mini App built with React 19, TypeScript, VKUI, and VK Bridge for organizing personal and community photo albums on VK (`vk.ru`).
 
@@ -28,10 +28,8 @@ npm test           # Vitest unit & integration tests
 npm run build      # Production build to build/
 ```
 
-### Screenshots
+### Preview
 
-![Screen1](https://github.com/Leonid-SPB/MovePhotosVk/blob/master/doc/screen1.png "Screen1")
-
-![Screen2](https://github.com/Leonid-SPB/MovePhotosVk/blob/master/doc/screen2.png "Screen2")
+![Move Photos 4.0](doc/publishing/snippet_1120x630.png)
 
 ### MIT License

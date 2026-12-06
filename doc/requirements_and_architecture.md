@@ -246,7 +246,9 @@ MovePhotosVk/
 ├── doc/
 │   ├── baseline_features.md
 │   ├── requirements_and_architecture.md   # This specification
-│   ├── wikiHelpBkUp.txt
+│   ├── user_guide_ru.md
+│   ├── user_guide_en.md
+│   ├── publishing/                        # VK Mini App icons, Lottie loader, snippet & design specs
 │   └── TODOs.txt
 ├── source/                                # Legacy v3.8 untouched for reference
 ├── public/                                # Static app icons / fallback assets

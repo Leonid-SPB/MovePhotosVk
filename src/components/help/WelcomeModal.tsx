@@ -53,9 +53,13 @@ export function WelcomeModal({
           <img
             src="./logo150.png"
             alt={t('appTitle')}
-            width={88}
-            height={88}
-            style={{ borderRadius: 18, marginBottom: 12 }}
+            width={92}
+            height={92}
+            style={{
+              borderRadius: 22,
+              marginBottom: 12,
+              boxShadow: '0 8px 24px rgba(38, 92, 210, 0.18)',
+            }}
           />
           <Title level="2" style={{ marginBottom: 8 }}>
             {t('appTitle')}

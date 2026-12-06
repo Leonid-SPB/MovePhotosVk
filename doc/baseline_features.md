@@ -1,6 +1,6 @@
 # MovePhotosVk — Baseline Feature List & Technical Requirements
 
-> **Purpose:** This document captures the complete functional baseline of the existing **MovePhotosVk ("Перенос Фото 3.8")** VK Mini App—extracted from [wikiHelpBkUp.txt](./wikiHelpBkUp.txt), [TODOs.txt](./TODOs.txt), and the current source code—together with the technical and non-functional requirements to guide the upcoming major refactoring.
+> **Purpose:** This document captures the complete functional baseline of the existing **MovePhotosVk ("Перенос Фото 3.8")** VK Mini App—extracted from legacy wiki help, [TODOs.txt](./TODOs.txt), and the legacy source code—together with the technical and non-functional requirements to guide the upcoming major refactoring.
 
 ---
 

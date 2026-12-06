@@ -9,3 +9,4 @@
 *.swp
 build.zip
 doc/dev_notes.txt
+/tmp/
