@@ -35,7 +35,7 @@
 - **Duplicate & Similar Photo Finder:** Detect exact copies and visually similar photos inside a single album or across your entire account, with customizable **Smart Select** rules that automatically keep the best copy in every group.
 - **Album Export to Your Device:** Download selected photos in the highest available quality as a ZIP archive with an offline gallery page (or as a lightweight HTML gallery on restricted mobile devices).
 - **Pause, Resume & One-Click Undo:** Pause and resume long operations at any time — progress is saved automatically on your device even if your connection drops or the tab closes — and undo any of your last 10 moves or reorders in one click.
-- **Bilingual Interface:** Available in Russian and English. The language is detected automatically from your VK settings and can be switched anytime using the globe button (`EN` / `RU`) in the top header bar.
+- **Bilingual Interface:** Available in Russian and English. The language is detected automatically from your VK settings and can be switched anytime using the globe button (`EN` / `RU`) in the top-right corner.
 
 ---
 
@@ -85,7 +85,7 @@ Use whichever selection method fits your task:
 - **Page:** Selects all photos on the current 500-photo page; clicking again clears the selection on the current page.
 - **Visible:** Selects (or deselects) only the photos currently visible on your screen.
 - **Invert (`Inv` on mobile):** Inverts photo selection on the current page — selected photos become unselected, and unselected photos become selected.
-- **Persistent selection across pages:** Marked photos stay selected when switching between pages or during manual/automatic page refreshes. **Move** continues to operate on selected photos from the current page (or the entire album when **All** is enabled). The selected photo counter is displayed in the bottom action bar.
+- **Persistent selection across pages:** Marked photos stay selected when switching between pages or during manual/automatic page refreshes. The counter in the bottom action bar shows the global selected count out of the entire album (`selected / total`), and **Move** transfers all selected photos across all pages at once (or the entire album when **All** is enabled).
 
 #### Fullscreen Viewer
 

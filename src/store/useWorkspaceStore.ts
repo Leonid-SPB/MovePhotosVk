@@ -623,8 +623,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       const movedSet = new Set(movedIds);
       set((s) => {
         const nextPagePhotos = s.pagePhotos.filter((p) => !movedSet.has(p.id));
-        const removedFromPage = s.pagePhotos.length - nextPagePhotos.length;
-        const nextTotal = Math.max(0, s.totalPhotosCount - removedFromPage);
+        const nextTotal = Math.max(0, s.totalPhotosCount - movedSet.size);
         const nextFull = s.fullAlbumCache
           ? s.fullAlbumCache.filter((p) => !movedSet.has(p.id))
           : null;
@@ -656,7 +655,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         const finalPagesCount = isDupView
           ? nextDupPagesCount
           : computePagesCount(finalTotal, APP_CONFIG.PHOTOS_PER_PAGE);
-        const finalCurrentPage = isDupView ? clampedDupPage : s.currentPage;
+        const clampedRegularPage =
+          finalPagesCount > 0 ? Math.min(s.currentPage, finalPagesCount - 1) : 0;
+        const finalCurrentPage = isDupView ? clampedDupPage : clampedRegularPage;
         const nextPagesCache: Record<number, VkPhoto[]> = {
           [finalCurrentPage]: finalPagePhotos,
         };

@@ -73,7 +73,7 @@ import {
   flattenDuplicateGroups,
   paginateDuplicateGroups,
 } from './domain/duplicates';
-import { countActiveFilters, hasActiveFilters } from './domain/photos';
+import { applyPhotoFilters, countActiveFilters, hasActiveFilters } from './domain/photos';
 import type { TaskCheckpoint, UndoRecord, VkPhoto } from './domain/types';
 import { detectInitialLanguage } from './i18n/detect';
 import { I18nProvider, useI18n } from './i18n';
@@ -229,6 +229,7 @@ function AppContent({
     index: 0,
   });
   const [taskSnapshot, setTaskSnapshot] = useState<TaskSnapshot>(IDLE_TASK_SNAPSHOT);
+  const [taskSummary, setTaskSummary] = useState<string | null>(null);
   const [checkpoints, setCheckpoints] = useState<TaskCheckpoint[]>([]);
   const [undoRecords, setUndoRecords] = useState<UndoRecord[]>([]);
   const visibleIdsRef = useRef<number[]>([]);
@@ -576,10 +577,30 @@ function AppContent({
   const handlePrimaryAction = useCallback(async () => {
     if (!runtime || isTaskBusy) return;
     store.clearMessages();
+    setTaskSummary(null);
 
     if (actionMode === 'export') {
       const selectedSet = new Set(store.selectedIds);
-      const exportPool = isDuplicatesView ? lightboxPhotos : store.pagePhotos;
+      let exportPool: VkPhoto[];
+      if (isDuplicatesView) {
+        exportPool = lightboxPhotos;
+      } else if (store.fullAlbumCache) {
+        exportPool = applyPhotoFilters(store.fullAlbumCache, store.filters, false);
+      } else {
+        const byId = new Map<number, VkPhoto>();
+        const pageIndices = Object.keys(store.pagesCache)
+          .map(Number)
+          .sort((a, b) => a - b);
+        for (const pageIdx of pageIndices) {
+          for (const p of store.pagesCache[pageIdx] ?? []) {
+            byId.set(p.id, p);
+          }
+        }
+        for (const p of store.pagePhotos) {
+          byId.set(p.id, p);
+        }
+        exportPool = Array.from(byId.values());
+      }
       const exportPhotos = exportPool.filter((p) => store.allSelected || selectedSet.has(p.id));
       if (exportPhotos.length === 0) return;
 
@@ -673,16 +694,35 @@ function AppContent({
         return;
       }
 
-      // Move selected photos (single/multi/page/visible/filtered/duplicates)
+      // Move selected photos across all pages (single/multi/page/visible/filtered/duplicates)
       const selectedSet = new Set(store.selectedIds);
-      const sourcePool = isDuplicatesView
-        ? store.duplicatesPhotos
-        : store.allSelected && store.fullAlbumCache
-          ? store.fullAlbumCache
-          : store.pagePhotos;
-      const itemsToMove = sourcePool
-        .filter((p) => store.allSelected || selectedSet.has(p.id))
-        .map((p) => ({ photoId: p.id, fromAlbumId: p.album_id }));
+      let itemsToMove: Array<{ photoId: number; fromAlbumId: number }>;
+      if (isDuplicatesView) {
+        itemsToMove = store.duplicatesPhotos
+          .filter((p) => store.allSelected || selectedSet.has(p.id))
+          .map((p) => ({ photoId: p.id, fromAlbumId: p.album_id }));
+      } else if (store.allSelected && store.fullAlbumCache) {
+        const filteredAll = applyPhotoFilters(store.fullAlbumCache, store.filters, false);
+        itemsToMove = filteredAll.map((p) => ({ photoId: p.id, fromAlbumId: p.album_id }));
+      } else if (typeof store.srcAlbum === 'number') {
+        const fallbackAlbumId = store.srcAlbum;
+        const knownAlbumById = new Map<number, number>();
+        if (store.fullAlbumCache) {
+          for (const p of store.fullAlbumCache) knownAlbumById.set(p.id, p.album_id);
+        }
+        for (const cachedPage of Object.values(store.pagesCache)) {
+          for (const p of cachedPage) knownAlbumById.set(p.id, p.album_id);
+        }
+        for (const p of store.pagePhotos) {
+          knownAlbumById.set(p.id, p.album_id);
+        }
+        itemsToMove = store.selectedIds.map((photoId) => ({
+          photoId,
+          fromAlbumId: knownAlbumById.get(photoId) ?? fallbackAlbumId,
+        }));
+      } else {
+        itemsToMove = [];
+      }
 
       if (itemsToMove.length === 0) return;
 
@@ -692,6 +732,7 @@ function AppContent({
         return;
       }
 
+      const startedPage = store.currentPage;
       const outcome = await runMoveSelectedTask({
         ownerId: store.ownerId,
         targetAlbumId: dstAlbumId,
@@ -715,7 +756,8 @@ function AppContent({
       }
 
       await store.refreshAlbums(runtime);
-      if (useWorkspaceStore.getState().pagePhotos.length === 0) {
+      const afterMove = useWorkspaceStore.getState();
+      if (afterMove.pagePhotos.length === 0 || afterMove.currentPage !== startedPage) {
         await store.refreshCurrentPage(runtime);
       }
       await refreshTaskStorage();
@@ -757,6 +799,7 @@ function AppContent({
     async (settings: DuplicateScanSettings, forceRescan: boolean = false) => {
       if (!runtime || isTaskBusy) return;
       store.clearMessages();
+      setTaskSummary(null);
       await store.updateDuplicatePreferences(runtime, settings);
 
       const canReuseCache =
@@ -795,8 +838,8 @@ function AppContent({
 
       if (outcome.snapshot.status === 'completed') {
         store.setDuplicateResults(outcome.groups, outcome.scanCache);
-        store.setWarning(
-          `${t('dupSummaryFound')}: ${outcome.groups.length} (${flattenDuplicateGroups(outcome.groups).length})`,
+        setTaskSummary(
+          `${t('dupSummaryFound')}: ${outcome.groups.length} (${flattenDuplicateGroups(outcome.groups).length} ${t('dupSummaryPhotosUnit')})`,
         );
       }
     },
@@ -911,20 +954,11 @@ function AppContent({
           ? t('tooltipActionMove')
           : t('tooltipActionSelectDst');
 
-  const selectedIdSet = useMemo(() => new Set(store.selectedIds), [store.selectedIds]);
-  const currentPageSelectedCount = useMemo(
-    () =>
-      isDuplicatesView
-        ? store.selectedIds.length
-        : store.pagePhotos.reduce((acc, p) => (selectedIdSet.has(p.id) ? acc + 1 : acc), 0),
-    [isDuplicatesView, store.selectedIds.length, store.pagePhotos, selectedIdSet],
-  );
-
   const canTriggerPrimaryAction =
     !isTaskBusy &&
     (actionMode === 'reorder'
       ? effectiveReorderAlbumCount >= 2
-      : actionMode !== 'none' && (store.allSelected || currentPageSelectedCount > 0));
+      : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0));
 
   const duplicateModalSettings = useMemo<DuplicateScanSettings>(
     () => ({
@@ -973,6 +1007,7 @@ function AppContent({
         reverseOrder={store.reverseOrder}
         filters={store.filters}
         isDuplicatesView={isDuplicatesView}
+        compact={isMobileLayout}
         albums={albums}
         onClose={() => setActiveModal(null)}
         onApply={(next) => {
@@ -1085,25 +1120,14 @@ function AppContent({
         <View activePanel="main">
           <Panel id="main">
             <PanelHeader
+              className="mp-panel-header"
               fixed={false}
-              before={
-                isMobileLayout ? (
-                  <div className="mp-header-actions mp-header-actions--mobile">
-                    {undoHeaderButton}
-                    {languageHeaderButton}
-                    {helpHeaderButton}
-                  </div>
-                ) : (
-                  undoHeaderButton ?? undefined
-                )
-              }
+              before={undoHeaderButton ?? undefined}
               after={
-                isMobileLayout ? undefined : (
-                  <div className="mp-header-actions">
-                    {languageHeaderButton}
-                    {helpHeaderButton}
-                  </div>
-                )
+                <div className="mp-header-actions">
+                  {languageHeaderButton}
+                  {helpHeaderButton}
+                </div>
               }
             >
               <span className="mp-app-title">{t('appTitle')}</span>
@@ -1213,10 +1237,16 @@ function AppContent({
 
                 <TaskProgressCard
                   snapshot={taskSnapshot}
+                  summaryMessage={
+                    taskSnapshot.status === 'completed' ? taskSummary : null
+                  }
                   onPause={() => runtime.taskEngine.pause('manual')}
                   onResume={() => runtime.taskEngine.resume()}
                   onAbort={() => runtime.taskEngine.abort()}
-                  onDismiss={() => runtime.taskEngine.reset()}
+                  onDismiss={() => {
+                    setTaskSummary(null);
+                    runtime.taskEngine.reset();
+                  }}
                 />
 
                 {store.errorMessage && (
@@ -1466,13 +1496,9 @@ function AppContent({
                       {isMobileLayout ? t('selectedCounterShort') : t('selectedCounter')}:{' '}
                       {store.allSelected
                         ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
-                        : isDuplicatesView
-                          ? isMobileLayout
-                            ? `${currentPageSelectedCount}/${store.totalPhotosCount}`
-                            : `${currentPageSelectedCount} / ${store.totalPhotosCount}`
-                          : isMobileLayout
-                            ? `${currentPageSelectedCount}/${store.pagePhotos.length}`
-                            : `${currentPageSelectedCount} / ${store.pagePhotos.length}`}
+                        : isMobileLayout
+                          ? `${store.selectedIds.length}/${store.totalPhotosCount}`
+                          : `${store.selectedIds.length} / ${store.totalPhotosCount}`}
                     </Text>
                     <Button
                       size="m"
@@ -1666,7 +1692,6 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
       colorScheme={appearance}
       platform={vkuiPlatform}
       isWebView={capabilities.isMobileWebView}
-      hasCustomPanelHeaderAfter={capabilities.isMobileWebView}
     >
       <AdaptivityProvider>
         <AppRoot>

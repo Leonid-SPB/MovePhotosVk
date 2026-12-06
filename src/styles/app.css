@@ -38,23 +38,41 @@ body,
   gap: 6px;
 }
 
-.mp-header-actions--mobile {
-  gap: 0;
+.mp-panel-header.vkuiPanelHeader__android .vkuiPanelHeader__before,
+.mp-panel-header.vkuiPanelHeader__android .vkuiPanelHeader__after {
+  flex: 1 0 0;
+  min-width: 0;
+  margin-right: 0;
 }
 
-.mp-header-actions--mobile .vkuiPanelHeaderButton__host .vkuiIcon--24 {
-  padding: 8px 6px;
+.mp-panel-header.vkuiPanelHeader__android .vkuiPanelHeader__content {
+  flex: 0 1 auto;
+  text-align: center;
 }
 
-.mp-header-actions--mobile .mp-header-lang-inner {
-  gap: 2px;
-  padding-right: 6px;
-  font-size: 13px;
-  font-weight: 600;
+.mp-panel-header.vkuiPanelHeader__android .vkuiPanelHeader__content > * {
+  padding: 0 4px;
 }
 
-.mp-header-actions--mobile .mp-header-lang-inner .vkuiIcon--24 {
-  padding-right: 2px;
+@media (max-width: 767px) {
+  .mp-panel-header .mp-header-actions {
+    gap: 0;
+  }
+
+  .mp-panel-header .vkuiPanelHeaderButton__host .vkuiIcon--24 {
+    padding: 8px 6px;
+  }
+
+  .mp-panel-header .mp-header-lang-inner {
+    gap: 2px;
+    padding-right: 4px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+
+  .mp-panel-header .mp-header-lang-inner .vkuiIcon--24 {
+    padding-right: 2px;
+  }
 }
 
 .mp-shrink-0 {
@@ -152,6 +170,32 @@ body,
   .mp-album-bar-grid {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     align-items: end;
+  }
+}
+
+.mp-filter-rows {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.mp-filter-pair-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+  align-items: end;
+}
+
+.mp-filter-pair-grid > *,
+.mp-filter-pair-grid .vkuiFormField__host {
+  min-width: 0;
+}
+
+@media (max-width: 767px) {
+  .mp-filter-pair-grid input[type='date'] {
+    font-size: 13px;
+    padding-left: 8px;
+    padding-right: 6px;
   }
 }
 
@@ -524,6 +568,12 @@ body,
 .mp-footer-version {
   opacity: 0.6;
   text-align: center;
+}
+
+/* Allow desktop Duplicate Settings modal to fit full content without unnecessary scrolling */
+.mp-dup-settings-modal.vkuiModalPage__hostDesktop {
+  --vkui_internal_ModalPage--desktopMaxHeight: min(860px, calc(100vh - 48px));
+  max-height: min(860px, calc(100vh - 48px), 100%);
 }
 
 /* Center VKUI ModalPage dialogs on mobile instead of anchoring as bottom drawers */

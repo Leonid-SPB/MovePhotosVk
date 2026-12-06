@@ -398,7 +398,7 @@ describe('App Phase 4 & 5 workspace', () => {
       expect(screen.getByRole('combobox', { name: 'Страница' })).toHaveValue('1 / 1');
     });
 
-    // Mobile (Android WebView): Language & Help move to the left (before title) and right side reserves space for VK overlay;
+    // Mobile (Android WebView): Undo on the left, Language & Help on the right, centered header;
     // dedicated Tools panel (Find Duplicates & Filter/Sort) appears between Album Selection and Paginator
     unmount();
     useWorkspaceStore.getState().resetStore();
@@ -419,15 +419,12 @@ describe('App Phase 4 & 5 workspace', () => {
       Boolean(mobileUndoBtn.compareDocumentPosition(mobileTitle) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
     expect(
-      Boolean(mobileLangBtn.compareDocumentPosition(mobileTitle) & Node.DOCUMENT_POSITION_FOLLOWING),
+      Boolean(mobileTitle.compareDocumentPosition(mobileLangBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
     expect(
-      Boolean(mobileHelpBtn.compareDocumentPosition(mobileTitle) & Node.DOCUMENT_POSITION_FOLLOWING),
+      Boolean(mobileTitle.compareDocumentPosition(mobileHelpBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
     ).toBe(true);
-    const headerAfterSlot = container.querySelector('.vkuiPanelHeader__after') as HTMLElement | null;
-    expect(headerAfterSlot).not.toBeNull();
-    expect(headerAfterSlot?.style.minWidth).toBe('90px');
-    expect(headerAfterSlot?.childElementCount).toBe(0);
+    expect(container.querySelector('.mp-panel-header')).not.toBeNull();
 
     const mobileDupBtn = screen.getByRole('button', { name: 'Поиск дублей' });
     const mobileFilterBtn = screen.getByRole('button', { name: 'Фильтр и сорт.' });
@@ -445,7 +442,7 @@ describe('App Phase 4 & 5 workspace', () => {
     expect(mobileSelectVisibleBtn).toBeInTheDocument();
     expect(mobileInvertBtn).toBeInTheDocument();
     expect(mobileSelectDstBtn).toBeInTheDocument();
-    expect(screen.getAllByText('Выбр: 0/0')).toHaveLength(1);
+    expect(screen.getAllByText('Выбор: 0/0')).toHaveLength(1);
 
     expect(
       Boolean(mobileSrcInput.compareDocumentPosition(mobileDupBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
@@ -569,7 +566,11 @@ describe('App Phase 4 & 5 workspace', () => {
     // Apply both Reverse Order and a Min Likes filter
     fireEvent.click(screen.getByRole('button', { name: 'Фильтр и сортировка' }));
     fireEvent.click(await screen.findByLabelText('Обратный порядок'));
-    fireEvent.change(screen.getByLabelText('Минимум лайков'), { target: { value: '1' } });
+    const minLikesInput = screen.getByLabelText('Минимум лайков');
+    const minCommentsInput = screen.getByLabelText('Минимум комментариев');
+    expect(minLikesInput).toHaveAttribute('placeholder', '0');
+    expect(minCommentsInput).toHaveAttribute('placeholder', '0');
+    fireEvent.change(minLikesInput, { target: { value: '1' } });
     fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
 
     // Wait for filter & sort to finish loading and filtering (5 -> 4 photos with likes >= 1)

@@ -26,6 +26,7 @@ interface FilterSortModalProps {
   reverseOrder: boolean;
   filters: FilterCriteria;
   isDuplicatesView: boolean;
+  compact?: boolean;
   albums?: VkAlbum[];
   onClose: () => void;
   onApply: (next: {
@@ -42,12 +43,15 @@ export function FilterSortModal({
   reverseOrder,
   filters,
   isDuplicatesView,
+  compact = false,
   albums = [],
   onClose,
   onApply,
   onReshuffle,
 }: FilterSortModalProps) {
   const { t } = useI18n();
+  const minLikesLabel = compact ? t('filterMinLikesLabelShort') : t('filterMinLikesLabel');
+  const minCommentsLabel = compact ? t('filterMinCommentsLabelShort') : t('filterMinCommentsLabel');
 
   const [draftSort, setDraftSort] = useState<SortRule>(sortRule);
   const [draftReverse, setDraftReverse] = useState<boolean>(reverseOrder);
@@ -217,8 +221,8 @@ export function FilterSortModal({
           />
         </FormItem>
 
-        <Div>
-          <div className="mp-album-bar-grid">
+        <Div className="mp-filter-rows">
+          <div className="mp-filter-pair-grid">
             <FormItem top={t('filterDateFromLabel')} noPadding>
               <Input
                 type="date"
@@ -236,24 +240,26 @@ export function FilterSortModal({
               />
             </FormItem>
           </div>
-        </Div>
 
-        <Div>
-          <div className="mp-album-bar-grid">
-            <FormItem top={t('filterMinLikesLabel')} noPadding>
+          <div className="mp-filter-pair-grid">
+            <FormItem top={minLikesLabel} noPadding>
               <Input
                 type="number"
+                inputMode="numeric"
                 min={0}
-                slotProps={{ input: { 'aria-label': t('filterMinLikesLabel') } }}
+                placeholder="0"
+                slotProps={{ input: { 'aria-label': minLikesLabel } }}
                 value={draftMinLikes}
                 onChange={(e) => setDraftMinLikes(e.target.value)}
               />
             </FormItem>
-            <FormItem top={t('filterMinCommentsLabel')} noPadding>
+            <FormItem top={minCommentsLabel} noPadding>
               <Input
                 type="number"
+                inputMode="numeric"
                 min={0}
-                slotProps={{ input: { 'aria-label': t('filterMinCommentsLabel') } }}
+                placeholder="0"
+                slotProps={{ input: { 'aria-label': minCommentsLabel } }}
                 value={draftMinComments}
                 onChange={(e) => setDraftMinComments(e.target.value)}
               />

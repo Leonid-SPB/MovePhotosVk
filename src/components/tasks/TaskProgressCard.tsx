@@ -9,6 +9,7 @@ import type { TaskSnapshot } from '../../tasks/taskEngine';
 
 interface TaskProgressCardProps {
   snapshot: TaskSnapshot;
+  summaryMessage?: string | null;
   onPause: () => void;
   onResume: () => void;
   onAbort: () => void;
@@ -17,6 +18,7 @@ interface TaskProgressCardProps {
 
 export function TaskProgressCard({
   snapshot,
+  summaryMessage = null,
   onPause,
   onResume,
   onAbort,
@@ -133,6 +135,12 @@ export function TaskProgressCard({
                 : 'accent'
           }
         />
+
+        {summaryMessage && (
+          <Text weight="2" style={{ marginTop: 8 }}>
+            {summaryMessage}
+          </Text>
+        )}
 
         {snapshot.errorMessage && (
           <Footnote style={{ marginTop: 6, color: 'var(--vkui--color_text_negative, #e64646)' }}>

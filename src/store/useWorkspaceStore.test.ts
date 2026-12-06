@@ -106,4 +106,16 @@ describe('useWorkspaceStore page-persistent selection & invert', () => {
     expect(useWorkspaceStore.getState().allSelected).toBe(false);
     expect(useWorkspaceStore.getState().selectedIds).toEqual([]);
   });
+
+  it('decrements totalPhotosCount by all moved IDs across pages in removeMovedPhotos', () => {
+    // Standing on page 0 (ids 1, 2, 3), move photo 1 (on page 0) AND photo 5 (on page 1)
+    useWorkspaceStore.setState({ selectedIds: [1, 5] });
+    useWorkspaceStore.getState().removeMovedPhotos([1, 5], 102);
+
+    const next = useWorkspaceStore.getState();
+    expect(next.totalPhotosCount).toBe(501);
+    expect(next.pagePhotos.map((p) => p.id)).toEqual([2, 3]);
+    expect(next.selectedIds).toEqual([]);
+    expect(next.pagesCache[1]).toBeUndefined();
+  });
 });
