@@ -364,7 +364,7 @@ body,
 
 .mp-sticky-bottom-spacer {
   flex: 0 0 auto;
-  height: calc(96px + var(--vkui_internal--safe_area_inset_bottom, env(safe-area-inset-bottom, 0px)));
+  height: calc(66px + var(--vkui_internal--safe_area_inset_bottom, env(safe-area-inset-bottom, 0px)));
 }
 
 .mp-fixed-action-layout {
@@ -386,7 +386,7 @@ body,
 
 .mp-scroll-top-dock {
   position: sticky;
-  bottom: calc(80px + var(--vkui_internal--safe_area_inset_bottom, env(safe-area-inset-bottom, 0px)));
+  bottom: calc(74px + var(--vkui_internal--safe_area_inset_bottom, env(safe-area-inset-bottom, 0px)));
   z-index: 5;
   display: flex;
   justify-content: flex-end;
@@ -397,21 +397,28 @@ body,
 .mp-scroll-top-btn {
   pointer-events: auto;
   border-radius: 999px !important;
-  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+  background-color: var(--vkui--color_background_content, #ffffff) !important;
+  color: var(--vkui--color_text_accent_themed, #2688eb) !important;
+  border: 1px solid var(--vkui--color_field_border_alpha, rgba(0, 0, 0, 0.16)) !important;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.24), 0 1px 3px rgba(0, 0, 0, 0.14);
+}
+
+.mp-scroll-top-btn:hover {
+  background-color: var(--vkui--color_background_secondary, #f2f3f5) !important;
 }
 
 .mp-footer-group {
   flex: 0 0 auto;
   margin-top: 8px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
 }
 
 .mp-footer-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 10px;
-  padding-bottom: 16px;
+  gap: 8px;
+  padding-bottom: 12px;
 }
 
 .mp-footer-actions {
@@ -424,7 +431,6 @@ body,
 .mp-footer-version {
   opacity: 0.6;
   text-align: center;
-  padding-bottom: 4px;
 }
 
 /* Center VKUI ModalPage dialogs on mobile instead of anchoring as bottom drawers */
