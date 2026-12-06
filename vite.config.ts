@@ -7,7 +7,7 @@ export default defineConfig({
   build: {
     outDir: 'build',
     emptyOutDir: true,
-    sourcemap: true,
+    sourcemap: false,
     rollupOptions: {
       output: {
         manualChunks(id) {

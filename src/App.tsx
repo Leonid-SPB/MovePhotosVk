@@ -26,6 +26,7 @@ import {
 } from '@vkontakte/vkui';
 import type { PlatformType } from '@vkontakte/vkui';
 import {
+  Icon20ArrowUpOutline,
   Icon20CopyOutline,
   Icon20LikeOutline,
   Icon20ShareOutline,
@@ -203,6 +204,8 @@ function AppContent({
   const [undoRecords, setUndoRecords] = useState<UndoRecord[]>([]);
   const visibleIdsRef = useRef<number[]>([]);
   const welcomeTriggeredRef = useRef(false);
+  const albumBarRef = useRef<HTMLDivElement | null>(null);
+  const [showScrollTop, setShowScrollTop] = useState(false);
 
   const store = useWorkspaceStore();
 
@@ -305,6 +308,53 @@ function AppContent({
     if (!runtime || bootPhase !== 'ready') return;
     void refreshTaskStorage();
   }, [runtime, bootPhase, store.ownerId, taskSnapshot.status, refreshTaskStorage]);
+
+  // Show the quick scroll-up button once the album-selection bar scrolls above the viewport
+  useEffect(() => {
+    if (bootPhase !== 'ready') {
+      setShowScrollTop(false);
+      return;
+    }
+
+    const updateFromScroll = () => {
+      const el = albumBarRef.current;
+      if (el) {
+        const rect = el.getBoundingClientRect();
+        setShowScrollTop(rect.bottom < 0 || window.scrollY > 240);
+      } else {
+        setShowScrollTop(window.scrollY > 240);
+      }
+    };
+
+    let observer: IntersectionObserver | null = null;
+    if (typeof IntersectionObserver !== 'undefined' && albumBarRef.current) {
+      observer = new IntersectionObserver(
+        (entries) => {
+          const entry = entries[0];
+          if (!entry) return;
+          setShowScrollTop(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+        },
+        { threshold: 0 },
+      );
+      observer.observe(albumBarRef.current);
+    }
+
+    window.addEventListener('scroll', updateFromScroll, { passive: true });
+    return () => {
+      observer?.disconnect();
+      window.removeEventListener('scroll', updateFromScroll);
+    };
+  }, [bootPhase]);
+
+  const handleScrollToTop = useCallback(() => {
+    const el = albumBarRef.current;
+    if (el && typeof el.scrollIntoView === 'function') {
+      el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, []);
 
   const handleVisibleIdsChange = useCallback((ids: number[]) => {
     visibleIdsRef.current = ids;
@@ -1057,24 +1107,26 @@ function AppContent({
                   />
                 )}
 
-                <OwnerAndAlbumBar
-                  userId={store.userId}
-                  ownerId={store.ownerId}
-                  groups={store.groups}
-                  albums={albums}
-                  srcAlbum={store.srcAlbum}
-                  dstAlbum={store.dstAlbum}
-                  srcPhotosCount={store.totalPhotosCount}
-                  dstAlbumCount={store.dstAlbumCount}
-                  disabled={store.loadingAlbums || isTaskBusy}
-                  savedWarningDismissed={savedWarningDismissed}
-                  onDismissSavedWarning={() => setSavedWarningDismissed(true)}
-                  onOwnerChange={handleOwnerChange}
-                  onSrcAlbumChange={handleSrcAlbumChange}
-                  onDstAlbumChange={handleDstAlbumChange}
-                  onOpenCreateAlbum={handleOpenCreateAlbum}
-                  onRefreshAlbums={handleRefreshAlbums}
-                />
+                <div ref={albumBarRef}>
+                  <OwnerAndAlbumBar
+                    userId={store.userId}
+                    ownerId={store.ownerId}
+                    groups={store.groups}
+                    albums={albums}
+                    srcAlbum={store.srcAlbum}
+                    dstAlbum={store.dstAlbum}
+                    srcPhotosCount={store.totalPhotosCount}
+                    dstAlbumCount={store.dstAlbumCount}
+                    disabled={store.loadingAlbums || isTaskBusy}
+                    savedWarningDismissed={savedWarningDismissed}
+                    onDismissSavedWarning={() => setSavedWarningDismissed(true)}
+                    onOwnerChange={handleOwnerChange}
+                    onSrcAlbumChange={handleSrcAlbumChange}
+                    onDstAlbumChange={handleDstAlbumChange}
+                    onOpenCreateAlbum={handleOpenCreateAlbum}
+                    onRefreshAlbums={handleRefreshAlbums}
+                  />
+                </div>
 
                 <TaskProgressCard
                   snapshot={taskSnapshot}
@@ -1185,6 +1237,24 @@ function AppContent({
                       />
                     )}
                   </div>
+                  {showScrollTop &&
+                    (isDuplicatesView
+                      ? visibleDuplicateGroups.length > 0
+                      : store.pagePhotos.length > 0) && (
+                      <div className="mp-scroll-top-dock">
+                        <Button
+                          size="s"
+                          mode="secondary"
+                          className="mp-scroll-top-btn"
+                          aria-label={t('tooltipScrollTop')}
+                          title={t('tooltipScrollTop')}
+                          before={<Icon20ArrowUpOutline />}
+                          onClick={handleScrollToTop}
+                        >
+                          {t('scrollTopBtn')}
+                        </Button>
+                      </div>
+                    )}
                 </Group>
 
                 <PhotoLightbox
@@ -1199,7 +1269,7 @@ function AppContent({
                   onOpenOriginalLink={(url) => bridge.openLink(url)}
                 />
 
-                <Group>
+                <Group className="mp-footer-group">
                   <Div className="mp-footer-card">
                     <div className="mp-footer-actions">
                       <Button

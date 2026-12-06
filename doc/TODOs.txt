@@ -1,32 +1,10 @@
-# Publishing
-- icons, logos, description (short + full), screenshots, covers, etc.
-- style tuning: better loadding gif, fonts, etc...
-- video "how to use"
-- static page redirect from old app to new one
+1. Review mobile version UI, specifically layouts
 
-## Descriptions:
-1. 'Описание' показывается в разделе «О приложении».
-Здесь стоит пояснить, для чего можно использовать
-приложение и кому оно пригодится.
-Current description: "Перенос фото из Сохранёнок и между альбомами; поиск дубликатов; сортировка по дате, лайкам, в случайном порядке."
+1. Redo the screenshots
+- new app version
+- use album orientation 1200x600
+- screenshots "Отображаются на экране запуска мини-приложения в десктопной версии сайта"
+- place new screenshots at doc/publishing/
 
-2. 'Краткое описание' видно пользователям на экране запуска
-и в каталоге сервисов. Опишите в нём задачу, которую решает
-приложение, и добавьте призыв к действию.
-Current brief description (same as description): "Перенос фото из Сохранёнок и между альбомами; поиск дубликатов; сортировка по дате, лайкам, в случайном порядке."
-
-## Images
-See details at https://dev.vk.ru/ru/mini-apps/settings/general/design
-1. Универсальная иконка, 576 × 576 px, JPG/PNG
-2. Иконка для каталога и сниппетов, 278 × 278 px
-3. Маленькая иконка, 150 × 150 px
-4. Фавикон, 32 × 32 px
-5. Цвет фона иконок в каталоге в мобильном приложении
-6. Loading screen, Иконка и фон
- - Анимированная иконка
-    Показывает состояние загрузки мини-приложения
-    Размер: 96x96 px
-    Формат: Lottie JSON
- - Цвет фона за иконкой
- 7. Большой сниппет, 1120 × 630 px
- 8. Скриншоты, 600 × 1200 px; at least 3
+1. Swap appId so that we update older version 3.8 with the 4.0 developed as separate appId
+app54931713 -> app54291183

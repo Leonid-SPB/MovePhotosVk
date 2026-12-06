@@ -275,7 +275,7 @@ body,
 }
 
 .mp-sticky-bottom-spacer {
-  height: 72px;
+  height: calc(88px + env(safe-area-inset-bottom, 0px));
 }
 
 .mp-fixed-action-layout {
@@ -295,11 +295,32 @@ body,
   box-shadow: 0 2px 12px rgba(0, 0, 0, 0.08);
 }
 
+.mp-scroll-top-dock {
+  position: sticky;
+  bottom: calc(80px + env(safe-area-inset-bottom, 0px));
+  z-index: 5;
+  display: flex;
+  justify-content: flex-end;
+  padding: 8px 14px 12px;
+  pointer-events: none;
+}
+
+.mp-scroll-top-btn {
+  pointer-events: auto;
+  border-radius: 999px !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.16);
+}
+
+.mp-footer-group {
+  margin-bottom: 12px;
+}
+
 .mp-footer-card {
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 8px;
+  gap: 10px;
+  padding-bottom: 16px;
 }
 
 .mp-footer-actions {
@@ -312,6 +333,7 @@ body,
 .mp-footer-version {
   opacity: 0.6;
   text-align: center;
+  padding-bottom: 4px;
 }
 
 .mp-lightbox .yarl__container {

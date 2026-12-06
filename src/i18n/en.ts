@@ -240,6 +240,7 @@ export const en: Record<TranslationKey, string> = {
   actionRecommend: 'Recommend',
   actionShare: 'Share',
   actionSupport: 'Support Community',
+  scrollTopBtn: 'Top',
   recommendUnavailableNote: 'Native recommendations are unavailable on this platform. You can share the app link using the Share button.',
   footerCopy: 'Move Photos 4.0',
 
@@ -266,6 +267,7 @@ export const en: Record<TranslationKey, string> = {
   tooltipRecommend: 'Recommend this mini-app to your VK friends',
   tooltipShare: 'Share a link to this mini-app on VK',
   tooltipSupport: 'Open the official support community on VK',
+  tooltipScrollTop: 'Scroll back up to album selection',
   tooltipActionMove: 'Move selected photos to the destination album',
   tooltipActionReorder: 'Save the new sort order to your VK album',
   tooltipActionExport: 'Download selected photos (ZIP archive or HTML gallery)',

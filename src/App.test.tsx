@@ -512,4 +512,36 @@ describe('App Phase 4 & 5 workspace', () => {
       { timeout: 6000 },
     );
   }, 15000);
+
+  it('shows a Scroll-up button when scrolled past the album bar and scrolls back to top on click', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    await selectCustomOption('Откуда', /Travel 2025/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(18);
+    });
+
+    // Hidden at initial scrollY = 0
+    expect(screen.queryByRole('button', { name: 'Наверх к выбору альбомов' })).not.toBeInTheDocument();
+
+    // Simulate scrolling down past the album bar
+    Object.defineProperty(window, 'scrollY', { value: 400, writable: true, configurable: true });
+    fireEvent.scroll(window);
+
+    const scrollTopBtn = await screen.findByRole('button', { name: 'Наверх к выбору альбомов' });
+    expect(scrollTopBtn).toBeInTheDocument();
+
+    let scrolledToTop = false;
+    window.scrollTo = ((opts?: ScrollToOptions | number) => {
+      if (typeof opts === 'object' && opts?.top === 0) scrolledToTop = true;
+      if (opts === 0) scrolledToTop = true;
+    }) as typeof window.scrollTo;
+
+    fireEvent.click(scrollTopBtn);
+    expect(scrolledToTop).toBe(true);
+
+    // Reset window.scrollY
+    Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
+  });
 });
