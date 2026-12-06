@@ -6,15 +6,22 @@ import {
   Icon16MenuOutline,
 } from '@vkontakte/icons';
 import { reorderKeepRules } from '../../domain/duplicates';
-import type { DuplicateKeepCriterion } from '../../domain/types';
+import type { DuplicateDatePreference, DuplicateKeepCriterion } from '../../domain/types';
 import { useI18n } from '../../i18n';
 
 interface KeepRuleBuilderProps {
   order: DuplicateKeepCriterion[];
+  datePreference: DuplicateDatePreference;
   onChange: (nextOrder: DuplicateKeepCriterion[]) => void;
+  onDatePreferenceChange: (nextPref: DuplicateDatePreference) => void;
 }
 
-export function KeepRuleBuilder({ order, onChange }: KeepRuleBuilderProps) {
+export function KeepRuleBuilder({
+  order,
+  datePreference,
+  onChange,
+  onDatePreferenceChange,
+}: KeepRuleBuilderProps) {
   const { t } = useI18n();
   const [dragIndex, setDragIndex] = useState<number | null>(null);
   const [overIndex, setOverIndex] = useState<number | null>(null);
@@ -26,7 +33,11 @@ export function KeepRuleBuilder({ order, onChange }: KeepRuleBuilderProps) {
       case 'mostLikes':
         return { title: t('dupKeepMostLikes'), desc: t('dupKeepMostLikesDesc') };
       case 'oldest':
-        return { title: t('dupKeepOldest'), desc: t('dupKeepOldestDesc') };
+        return {
+          title: t('dupKeepOldest'),
+          desc:
+            datePreference === 'newer' ? t('dupKeepNewestDesc') : t('dupKeepOldestDesc'),
+        };
       case 'mostComments':
         return { title: t('dupKeepMostComments'), desc: t('dupKeepMostCommentsDesc') };
     }
@@ -93,6 +104,32 @@ export function KeepRuleBuilder({ order, onChange }: KeepRuleBuilderProps) {
                 <Text weight="2">{meta.title}</Text>
                 <Footnote className="mp-rule-desc">{meta.desc}</Footnote>
               </div>
+              {criterion === 'oldest' && (
+                <div
+                  className="mp-rule-date-toggle"
+                  role="group"
+                  aria-label={t('dupKeepOldest')}
+                  onClick={(e) => e.stopPropagation()}
+                  onMouseDown={(e) => e.stopPropagation()}
+                >
+                  <button
+                    type="button"
+                    aria-pressed={datePreference === 'older'}
+                    className={`mp-rule-toggle-btn ${datePreference === 'older' ? 'mp-rule-toggle-btn--active' : ''}`}
+                    onClick={() => onDatePreferenceChange('older')}
+                  >
+                    {t('dupKeepDateOlder')}
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={datePreference === 'newer'}
+                    className={`mp-rule-toggle-btn ${datePreference === 'newer' ? 'mp-rule-toggle-btn--active' : ''}`}
+                    onClick={() => onDatePreferenceChange('newer')}
+                  >
+                    {t('dupKeepDateNewer')}
+                  </button>
+                </div>
+              )}
               <div className="mp-rule-arrows">
                 <IconButton
                   aria-label={`${t('dupRuleMoveUp')}: ${meta.title}`}

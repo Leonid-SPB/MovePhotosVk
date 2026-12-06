@@ -19,6 +19,7 @@ import {
   slicePhotoPage,
 } from '../domain/photos';
 import type {
+  DuplicateDatePreference,
   DuplicateKeepCriterion,
   FilterCriteria,
   SortRule,
@@ -101,6 +102,7 @@ interface WorkspaceState {
     settings: {
       similarityThreshold: number;
       keepRuleOrder: DuplicateKeepCriterion[];
+      keepDatePreference: DuplicateDatePreference;
       includeWallProfile: boolean;
     },
   ) => Promise<void>;
@@ -670,6 +672,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
           const smartIds = selectDuplicatesByRule(
             visibleGroups,
             state.preferences.duplicateKeepRuleOrder,
+            state.preferences.duplicateKeepDatePreference,
           );
           set({ allSelected: false, selectedIds: smartIds, lastClickedIndex: null });
         }
@@ -749,8 +752,9 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     async updateDuplicatePreferences(runtime, settings) {
       const prefs = await runtime.preferencesStore.patch(get().preferences, {
         duplicateSimilarityThreshold: settings.similarityThreshold,
-        duplicateKeepRule: settings.keepRuleOrder[0] ?? 'highestRes',
+        duplicateKeepRule: settings.keepRuleOrder[0] ?? 'mostLikes',
         duplicateKeepRuleOrder: settings.keepRuleOrder,
+        duplicateKeepDatePreference: settings.keepDatePreference,
         duplicateIncludeWallProfile: settings.includeWallProfile,
       });
       set({ preferences: prefs });

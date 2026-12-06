@@ -72,10 +72,15 @@ describe('duplicates domain rules', () => {
       pickKeptPhotoId(tieRes, ['highestRes', 'mostLikes', 'oldest', 'mostComments']),
     ).toBe(202);
 
-    // Reordering 'oldest' ahead of 'mostLikes' flips the winner to photo 201
+    // Reordering 'oldest' ahead of 'mostLikes' flips the winner to photo 201 (older)
     expect(
-      pickKeptPhotoId(tieRes, ['highestRes', 'oldest', 'mostLikes', 'mostComments']),
+      pickKeptPhotoId(tieRes, ['highestRes', 'oldest', 'mostLikes', 'mostComments'], 'older'),
     ).toBe(201);
+
+    // Switching datePreference to 'newer' flips the winner to photo 202 (newer)
+    expect(
+      pickKeptPhotoId(tieRes, ['highestRes', 'oldest', 'mostLikes', 'mostComments'], 'newer'),
+    ).toBe(202);
 
     // Complete tie across all criteria -> final rule keeps first in group (301)
     const allTied = [

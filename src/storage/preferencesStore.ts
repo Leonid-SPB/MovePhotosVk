@@ -8,6 +8,8 @@ import type {
 import type { VkBridgeAdapter } from '../platform/vkBridge';
 import { MAX_SIMILARITY_THRESHOLD } from '../workers/perceptualHash';
 
+export const DEFAULT_SIMILARITY_THRESHOLD = 0.02; // 2%
+
 export const DEFAULT_DUPLICATE_KEEP_ORDER: DuplicateKeepCriterion[] = [
   'mostLikes',
   'mostComments',
@@ -50,9 +52,10 @@ export const DEFAULT_PREFERENCES: UserPreferencesV1 = {
   reverseOrder: false,
   savedAlbumReverseOrder: true,
   filters: { ...DEFAULT_FILTERS },
-  duplicateSimilarityThreshold: 0,
+  duplicateSimilarityThreshold: DEFAULT_SIMILARITY_THRESHOLD,
   duplicateKeepRule: 'mostLikes',
   duplicateKeepRuleOrder: [...DEFAULT_DUPLICATE_KEEP_ORDER],
+  duplicateKeepDatePreference: 'older',
   duplicateIncludeWallProfile: false,
   welcomed: false,
   favoriteReminderDismissed: false,
@@ -82,7 +85,11 @@ const UserPreferencesV1Schema = z.object({
   reverseOrder: z.boolean().catch(false),
   savedAlbumReverseOrder: z.boolean().catch(true),
   filters: FilterCriteriaSchema,
-  duplicateSimilarityThreshold: z.number().min(0).max(MAX_SIMILARITY_THRESHOLD).catch(0),
+  duplicateSimilarityThreshold: z
+    .number()
+    .min(0)
+    .max(MAX_SIMILARITY_THRESHOLD)
+    .catch(DEFAULT_SIMILARITY_THRESHOLD),
   duplicateKeepRule: z
     .enum(['highestRes', 'mostLikes', 'oldest', 'mostComments', 'first'])
     .catch('mostLikes'),
@@ -90,6 +97,7 @@ const UserPreferencesV1Schema = z.object({
     .array(z.enum(['highestRes', 'mostLikes', 'oldest', 'mostComments']))
     .transform((arr) => normalizeDuplicateKeepOrder(arr))
     .catch([...DEFAULT_DUPLICATE_KEEP_ORDER]),
+  duplicateKeepDatePreference: z.enum(['older', 'newer']).catch('older'),
   duplicateIncludeWallProfile: z.boolean().catch(false),
   welcomed: z.boolean().catch(false),
   favoriteReminderDismissed: z.boolean().catch(false),

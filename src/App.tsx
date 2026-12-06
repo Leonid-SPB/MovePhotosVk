@@ -693,6 +693,7 @@ function AppContent({
         settings={{
           similarityThreshold: store.preferences.duplicateSimilarityThreshold,
           keepRuleOrder: store.preferences.duplicateKeepRuleOrder,
+          keepDatePreference: store.preferences.duplicateKeepDatePreference,
           includeWallProfile: matchingScanCache
             ? matchingScanCache.includeWallProfile
             : store.preferences.duplicateIncludeWallProfile,

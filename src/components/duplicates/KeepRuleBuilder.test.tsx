@@ -22,9 +22,15 @@ describe('KeepRuleBuilder', () => {
     ]);
 
     const onChange = vi.fn();
+    const onDatePrefChange = vi.fn();
     render(
       <I18nProvider initialLanguage="en">
-        <KeepRuleBuilder order={initialOrder} onChange={onChange} />
+        <KeepRuleBuilder
+          order={initialOrder}
+          datePreference="older"
+          onChange={onChange}
+          onDatePreferenceChange={onDatePrefChange}
+        />
       </I18nProvider>,
     );
 
@@ -39,17 +45,25 @@ describe('KeepRuleBuilder', () => {
       'oldest',
       'mostComments',
     ]);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Newer' }));
+    expect(onDatePrefChange).toHaveBeenCalledWith('newer');
   });
 
   it('supports drag-and-drop reordering between rule cards', () => {
     const onChange = vi.fn();
     render(
       <I18nProvider initialLanguage="en">
-        <KeepRuleBuilder order={initialOrder} onChange={onChange} />
+        <KeepRuleBuilder
+          order={initialOrder}
+          datePreference="older"
+          onChange={onChange}
+          onDatePreferenceChange={vi.fn()}
+        />
       </I18nProvider>,
     );
 
-    const oldestCard = screen.getByText('Prefer older photo').closest('[draggable="true"]')!;
+    const oldestCard = screen.getByText('Upload date').closest('[draggable="true"]')!;
     const resCard = screen.getByText('Highest resolution').closest('[draggable="true"]')!;
 
     const dataTransfer = {

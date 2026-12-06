@@ -1,5 +1,10 @@
 import { getMaxResolution } from './photos';
-import type { DuplicateKeepCriterion, DuplicateKeepRule, VkPhoto } from './types';
+import type {
+  DuplicateDatePreference,
+  DuplicateKeepCriterion,
+  DuplicateKeepRule,
+  VkPhoto,
+} from './types';
 
 export interface DuplicateGroup {
   groupId: string;
@@ -41,6 +46,7 @@ function compareByCriterion(
   a: VkPhoto,
   b: VkPhoto,
   criterion: DuplicateKeepCriterion,
+  datePreference: DuplicateDatePreference,
 ): number {
   switch (criterion) {
     case 'highestRes':
@@ -53,7 +59,7 @@ function compareByCriterion(
     case 'mostComments':
       return a.comments.count - b.comments.count;
     case 'oldest':
-      return b.date - a.date; // smaller unix timestamp = older = preferred
+      return datePreference === 'newer' ? a.date - b.date : b.date - a.date;
   }
 }
 
@@ -86,6 +92,7 @@ function resolveRuleChain(
 export function pickKeptPhotoId(
   photos: VkPhoto[],
   ruleOrOrder: DuplicateKeepRule | readonly DuplicateKeepCriterion[],
+  datePreference: DuplicateDatePreference = 'older',
 ): number | null {
   if (photos.length === 0) return null;
 
@@ -98,7 +105,7 @@ export function pickKeptPhotoId(
   for (let i = 1; i < photos.length; i++) {
     const cand = photos[i]!;
     for (const criterion of chain) {
-      const cmp = compareByCriterion(cand, best, criterion);
+      const cmp = compareByCriterion(cand, best, criterion, datePreference);
       if (cmp > 0) {
         best = cand;
         break;
@@ -118,11 +125,12 @@ export function pickKeptPhotoId(
 export function selectDuplicatesByRule(
   groups: DuplicateGroup[],
   ruleOrOrder: DuplicateKeepRule | readonly DuplicateKeepCriterion[],
+  datePreference: DuplicateDatePreference = 'older',
 ): number[] {
   const toSelect: number[] = [];
   for (const group of groups) {
     if (group.photos.length < 2) continue;
-    const keepId = pickKeptPhotoId(group.photos, ruleOrOrder);
+    const keepId = pickKeptPhotoId(group.photos, ruleOrOrder, datePreference);
     for (const photo of group.photos) {
       if (photo.id !== keepId) {
         toSelect.push(photo.id);

@@ -61,7 +61,7 @@ describe('PreferencesStore', () => {
 
     expect(parsed).not.toBeNull();
     expect(parsed?.sortRule).toBe('byOrder');
-    expect(parsed?.duplicateSimilarityThreshold).toBe(0);
+    expect(parsed?.duplicateSimilarityThreshold).toBe(0.02);
     expect(parsed?.filters.dateFrom).toBeNull();
     expect(parsed?.filters.minLikes).toBeNull();
     expect(parsed?.filters.textQuery).toBe('cats');

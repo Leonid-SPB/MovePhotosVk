@@ -13,9 +13,12 @@ import {
   Switch,
 } from '@vkontakte/vkui';
 import { Icon24Cancel } from '@vkontakte/icons';
-import type { DuplicateKeepCriterion } from '../../domain/types';
+import type { DuplicateDatePreference, DuplicateKeepCriterion } from '../../domain/types';
 import { useI18n } from '../../i18n';
-import { normalizeDuplicateKeepOrder } from '../../storage/preferencesStore';
+import {
+  DEFAULT_DUPLICATE_KEEP_ORDER,
+  normalizeDuplicateKeepOrder,
+} from '../../storage/preferencesStore';
 import { HASH_BITS, MAX_SIMILARITY_THRESHOLD } from '../../workers/perceptualHash';
 import { KeepRuleBuilder } from './KeepRuleBuilder';
 
@@ -24,6 +27,7 @@ export const DUPLICATE_SETTINGS_MODAL_ID = 'duplicate-settings-modal';
 export interface DuplicateScanSettings {
   similarityThreshold: number;
   keepRuleOrder: DuplicateKeepCriterion[];
+  keepDatePreference: DuplicateDatePreference;
   includeWallProfile: boolean;
 }
 
@@ -45,6 +49,15 @@ function toHalfPercent(threshold: number): number {
   return Math.round(clamped * 200) / 2;
 }
 
+function isDefaultRuleConfig(
+  order: readonly DuplicateKeepCriterion[],
+  datePref: DuplicateDatePreference,
+): boolean {
+  if (datePref !== 'older') return false;
+  if (order.length !== DEFAULT_DUPLICATE_KEEP_ORDER.length) return false;
+  return order.every((item, idx) => item === DEFAULT_DUPLICATE_KEEP_ORDER[idx]);
+}
+
 export function DuplicateSettingsModal({
   id,
   scopeAlbumTitle,
@@ -62,11 +75,15 @@ export function DuplicateSettingsModal({
   const [keepRuleOrder, setKeepRuleOrder] = useState<DuplicateKeepCriterion[]>(() =>
     normalizeDuplicateKeepOrder(settings.keepRuleOrder),
   );
+  const [keepDatePreference, setKeepDatePreference] = useState<DuplicateDatePreference>(
+    settings.keepDatePreference,
+  );
   const [includeWallProfile, setIncludeWallProfile] = useState(settings.includeWallProfile);
 
   useEffect(() => {
     setThresholdPct(toHalfPercent(settings.similarityThreshold));
     setKeepRuleOrder(normalizeDuplicateKeepOrder(settings.keepRuleOrder));
+    setKeepDatePreference(settings.keepDatePreference);
     setIncludeWallProfile(settings.includeWallProfile);
   }, [settings]);
 
@@ -81,12 +98,20 @@ export function DuplicateSettingsModal({
       ? t('dupSimilarityExact')
       : `${thresholdPct}% (≤ ${bitTolerance} ${t('dupSimilarityBitsUnit')})`;
 
+  const rulesAreDefault = isDefaultRuleConfig(keepRuleOrder, keepDatePreference);
+
+  const handleResetRules = () => {
+    setKeepRuleOrder([...DEFAULT_DUPLICATE_KEEP_ORDER]);
+    setKeepDatePreference('older');
+  };
+
   const handleSubmit = (forceRescan: boolean) => {
     onClose();
     onStartScan(
       {
         similarityThreshold: Math.min(MAX_SIMILARITY_THRESHOLD, thresholdPct / 100),
         keepRuleOrder,
+        keepDatePreference,
         includeWallProfile,
       },
       forceRescan,
@@ -106,7 +131,7 @@ export function DuplicateSettingsModal({
             </PanelHeaderButton>
           }
         >
-          {t('dupModalTitle')}
+          <span className="mp-modal-title">{t('dupModalTitle')}</span>
         </ModalPageHeader>
       }
     >
@@ -138,8 +163,29 @@ export function DuplicateSettingsModal({
           />
         </FormItem>
 
-        <FormItem top={t('dupKeepRuleLabel')} bottom={t('dupKeepRuleHint')}>
-          <KeepRuleBuilder order={keepRuleOrder} onChange={setKeepRuleOrder} />
+        <FormItem
+          top={
+            <div className="mp-rule-header-row">
+              <span>{t('dupKeepRuleLabel')}</span>
+              <Button
+                size="s"
+                mode="outline"
+                disabled={rulesAreDefault}
+                title={t('dupRulesResetBtn')}
+                onClick={handleResetRules}
+              >
+                {t('dupRulesResetBtn')}
+              </Button>
+            </div>
+          }
+          bottom={t('dupKeepRuleHint')}
+        >
+          <KeepRuleBuilder
+            order={keepRuleOrder}
+            datePreference={keepDatePreference}
+            onChange={setKeepRuleOrder}
+            onDatePreferenceChange={setKeepDatePreference}
+          />
         </FormItem>
 
         {!scopeAlbumTitle && (
