@@ -16,6 +16,7 @@ Modern VK Mini App built with React 19, TypeScript, VKUI, and VK Bridge for orga
 ### Links
 * **VK Mini App (4.0):** https://vk.ru/app54931713
 * **Legacy App (3.x, 650K installs):** https://vk.ru/movephotos3
+* **User Guide:** [Русский](doc/user_guide_ru.md) · [English](doc/user_guide_en.md)
 
 ### Development
 ```bash
