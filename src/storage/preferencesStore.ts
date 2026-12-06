@@ -1,7 +1,38 @@
 import { z } from 'zod';
 import { APP_CONFIG } from '../config/constants';
-import type { FilterCriteria, UserPreferencesV1 } from '../domain/types';
+import type {
+  DuplicateKeepCriterion,
+  FilterCriteria,
+  UserPreferencesV1,
+} from '../domain/types';
 import type { VkBridgeAdapter } from '../platform/vkBridge';
+import { MAX_SIMILARITY_THRESHOLD } from '../workers/perceptualHash';
+
+export const DEFAULT_DUPLICATE_KEEP_ORDER: DuplicateKeepCriterion[] = [
+  'mostLikes',
+  'mostComments',
+  'highestRes',
+  'oldest',
+];
+
+export function normalizeDuplicateKeepOrder(
+  order: readonly DuplicateKeepCriterion[] | undefined,
+): DuplicateKeepCriterion[] {
+  const result: DuplicateKeepCriterion[] = [];
+  if (order) {
+    for (const item of order) {
+      if (DEFAULT_DUPLICATE_KEEP_ORDER.includes(item) && !result.includes(item)) {
+        result.push(item);
+      }
+    }
+  }
+  for (const fallback of DEFAULT_DUPLICATE_KEEP_ORDER) {
+    if (!result.includes(fallback)) {
+      result.push(fallback);
+    }
+  }
+  return result;
+}
 
 export const DEFAULT_FILTERS: FilterCriteria = {
   textQuery: '',
@@ -20,7 +51,8 @@ export const DEFAULT_PREFERENCES: UserPreferencesV1 = {
   savedAlbumReverseOrder: true,
   filters: { ...DEFAULT_FILTERS },
   duplicateSimilarityThreshold: 0,
-  duplicateKeepRule: 'highestRes',
+  duplicateKeepRule: 'mostLikes',
+  duplicateKeepRuleOrder: [...DEFAULT_DUPLICATE_KEEP_ORDER],
   duplicateIncludeWallProfile: false,
   welcomed: false,
   favoriteReminderDismissed: false,
@@ -50,10 +82,14 @@ const UserPreferencesV1Schema = z.object({
   reverseOrder: z.boolean().catch(false),
   savedAlbumReverseOrder: z.boolean().catch(true),
   filters: FilterCriteriaSchema,
-  duplicateSimilarityThreshold: z.number().min(0).max(0.25).catch(0),
+  duplicateSimilarityThreshold: z.number().min(0).max(MAX_SIMILARITY_THRESHOLD).catch(0),
   duplicateKeepRule: z
-    .enum(['highestRes', 'mostLikes', 'oldest', 'first'])
-    .catch('highestRes'),
+    .enum(['highestRes', 'mostLikes', 'oldest', 'mostComments', 'first'])
+    .catch('mostLikes'),
+  duplicateKeepRuleOrder: z
+    .array(z.enum(['highestRes', 'mostLikes', 'oldest', 'mostComments']))
+    .transform((arr) => normalizeDuplicateKeepOrder(arr))
+    .catch([...DEFAULT_DUPLICATE_KEEP_ORDER]),
   duplicateIncludeWallProfile: z.boolean().catch(false),
   welcomed: z.boolean().catch(false),
   favoriteReminderDismissed: z.boolean().catch(false),

@@ -1,7 +1,7 @@
 import {
   clusterDuplicates,
-  computeAverageHashFromRgba,
-  HASH_GRID_SIZE,
+  computeDifferenceHashFromRgba,
+  HASH_DIFF_GRID_SIZE,
 } from './perceptualHash';
 import type {
   HashImageInput,
@@ -28,10 +28,10 @@ async function hashSingleImage(
   const blob = await response.blob();
   const bitmap = await createImageBitmap(blob);
   try {
-    ctx.clearRect(0, 0, HASH_GRID_SIZE, HASH_GRID_SIZE);
-    ctx.drawImage(bitmap, 0, 0, HASH_GRID_SIZE, HASH_GRID_SIZE);
-    const imageData = ctx.getImageData(0, 0, HASH_GRID_SIZE, HASH_GRID_SIZE);
-    return computeAverageHashFromRgba(imageData.data, HASH_GRID_SIZE).hex;
+    ctx.clearRect(0, 0, HASH_DIFF_GRID_SIZE, HASH_DIFF_GRID_SIZE);
+    ctx.drawImage(bitmap, 0, 0, HASH_DIFF_GRID_SIZE, HASH_DIFF_GRID_SIZE);
+    const imageData = ctx.getImageData(0, 0, HASH_DIFF_GRID_SIZE, HASH_DIFF_GRID_SIZE);
+    return computeDifferenceHashFromRgba(imageData.data, HASH_DIFF_GRID_SIZE).hex;
   } finally {
     bitmap.close();
   }
@@ -61,7 +61,7 @@ async function runHashJob(
   const workerCount = Math.max(1, Math.min(concurrency, Math.max(1, total)));
 
   async function workerLoop(): Promise<void> {
-    const canvas = new OffscreenCanvas(HASH_GRID_SIZE, HASH_GRID_SIZE);
+    const canvas = new OffscreenCanvas(HASH_DIFF_GRID_SIZE, HASH_DIFF_GRID_SIZE);
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     if (!ctx) {
       throw new Error('Failed to acquire 2d OffscreenCanvas context');

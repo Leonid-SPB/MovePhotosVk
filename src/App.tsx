@@ -85,7 +85,10 @@ import {
 } from './platform/vkBridge';
 import { createAppRuntime, type AppRuntime } from './services/runtime';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
-import { runDuplicateScanTask } from './tasks/runners/duplicateScanRunner';
+import {
+  runDuplicateReclusterTask,
+  runDuplicateScanTask,
+} from './tasks/runners/duplicateScanRunner';
 import { runExportTask } from './tasks/runners/exportRunner';
 import {
   resumeMoveAllCheckpoint,
@@ -485,37 +488,70 @@ function AppContent({
     lightboxPhotos,
   ]);
 
+  const effectiveDupScopeAlbumId =
+    typeof store.srcAlbum === 'number'
+      ? store.srcAlbum
+      : isDuplicatesView &&
+          store.lastDuplicateScanCache &&
+          store.lastDuplicateScanCache.ownerId === store.ownerId
+        ? store.lastDuplicateScanCache.srcAlbumId
+        : null;
+
+  const matchingScanCache =
+    store.lastDuplicateScanCache &&
+    store.lastDuplicateScanCache.ownerId === store.ownerId &&
+    store.lastDuplicateScanCache.srcAlbumId === effectiveDupScopeAlbumId
+      ? store.lastDuplicateScanCache
+      : null;
+
   const handleStartDuplicateScan = useCallback(
-    async (settings: DuplicateScanSettings) => {
+    async (settings: DuplicateScanSettings, forceRescan: boolean = false) => {
       if (!runtime || isTaskBusy) return;
       store.clearMessages();
       await store.updateDuplicatePreferences(runtime, settings);
 
-      const scanAlbumId = typeof store.srcAlbum === 'number' ? store.srcAlbum : null;
-      const outcome = await runDuplicateScanTask({
-        ownerId: store.ownerId,
-        srcAlbumId: scanAlbumId,
-        includeWallProfile: settings.includeWallProfile,
-        similarityThreshold: settings.similarityThreshold,
-        endpoints: runtime.endpoints,
-        worker: runtime.worker,
-        taskEngine: runtime.taskEngine,
-        labels: {
-          collecting: t('dupPhaseCollecting'),
-          hashing: t('dupPhaseHashing'),
-          clustering: t('dupPhaseClustering'),
-          enriching: t('dupPhaseEnriching'),
-        },
-      });
+      const canReuseCache =
+        !forceRescan &&
+        matchingScanCache !== null &&
+        (effectiveDupScopeAlbumId !== null ||
+          matchingScanCache.includeWallProfile === settings.includeWallProfile);
+
+      const outcome = canReuseCache
+        ? await runDuplicateReclusterTask({
+            cache: matchingScanCache,
+            similarityThreshold: settings.similarityThreshold,
+            endpoints: runtime.endpoints,
+            worker: runtime.worker,
+            taskEngine: runtime.taskEngine,
+            labels: {
+              clustering: t('dupPhaseClustering'),
+              enriching: t('dupPhaseEnriching'),
+            },
+          })
+        : await runDuplicateScanTask({
+            ownerId: store.ownerId,
+            srcAlbumId: effectiveDupScopeAlbumId,
+            includeWallProfile: settings.includeWallProfile,
+            similarityThreshold: settings.similarityThreshold,
+            endpoints: runtime.endpoints,
+            worker: runtime.worker,
+            taskEngine: runtime.taskEngine,
+            labels: {
+              collecting: t('dupPhaseCollecting'),
+              hashing: t('dupPhaseHashing'),
+              clustering: t('dupPhaseClustering'),
+              enriching: t('dupPhaseEnriching'),
+            },
+          });
 
       if (outcome.snapshot.status === 'completed') {
-        store.setDuplicateResults(outcome.groups);
+        store.setDuplicateResults(outcome.groups, outcome.scanCache);
         store.setWarning(
           `${t('dupSummaryFound')}: ${outcome.groups.length} (${flattenDuplicateGroups(outcome.groups).length})`,
         );
       }
     },
-    [runtime, isTaskBusy, store, t],
+    [runtime, isTaskBusy, store, t, matchingScanCache, effectiveDupScopeAlbumId],
   );
 
   const handleUndoRecord = useCallback(
@@ -650,16 +686,22 @@ function AppContent({
       <DuplicateSettingsModal
         id={DUPLICATE_SETTINGS_MODAL_ID}
         scopeAlbumTitle={
-          typeof store.srcAlbum === 'number' ? getAlbumLabel(store.srcAlbum) : null
+          effectiveDupScopeAlbumId !== null ? getAlbumLabel(effectiveDupScopeAlbumId) : null
         }
+        hasCachedScan={matchingScanCache !== null}
+        cachedIncludeWallProfile={matchingScanCache?.includeWallProfile ?? false}
         settings={{
           similarityThreshold: store.preferences.duplicateSimilarityThreshold,
-          keepRule: store.preferences.duplicateKeepRule,
-          includeWallProfile: store.preferences.duplicateIncludeWallProfile,
+          keepRuleOrder: store.preferences.duplicateKeepRuleOrder,
+          includeWallProfile: matchingScanCache
+            ? matchingScanCache.includeWallProfile
+            : store.preferences.duplicateIncludeWallProfile,
         }}
         busy={isTaskBusy}
         onClose={() => setActiveModal(null)}
-        onStartScan={(settings) => void handleStartDuplicateScan(settings)}
+        onStartScan={(settings, forceRescan) =>
+          void handleStartDuplicateScan(settings, forceRescan)
+        }
       />
       <UndoHistoryModal
         id={UNDO_HISTORY_MODAL_ID}
@@ -697,6 +739,24 @@ function AppContent({
             <PanelHeader
               fixed={false}
               before={
+                bootPhase === 'ready' ? (
+                  <PanelHeaderButton
+                    aria-label={t('undoHistoryBtn')}
+                    title={t('tooltipUndoHistory')}
+                    onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
+                  >
+                    <span className="mp-header-actions">
+                      <Icon24HistoryBackwardOutline />
+                      {undoRecords.length > 0 && (
+                        <Counter size="s" mode="primary">
+                          {undoRecords.length}
+                        </Counter>
+                      )}
+                    </span>
+                  </PanelHeaderButton>
+                ) : undefined
+              }
+              after={
                 <div className="mp-header-actions">
                   <PanelHeaderButton
                     aria-label={t('languageName')}
@@ -709,29 +769,13 @@ function AppContent({
                     </span>
                   </PanelHeaderButton>
                   {bootPhase === 'ready' && (
-                    <>
-                      <PanelHeaderButton
-                        aria-label={t('undoHistoryBtn')}
-                        title={t('tooltipUndoHistory')}
-                        onClick={() => setActiveModal(UNDO_HISTORY_MODAL_ID)}
-                      >
-                        <span className="mp-header-actions">
-                          <Icon24HistoryBackwardOutline />
-                          {undoRecords.length > 0 && (
-                            <Counter size="s" mode="primary">
-                              {undoRecords.length}
-                            </Counter>
-                          )}
-                        </span>
-                      </PanelHeaderButton>
-                      <PanelHeaderButton
-                        aria-label={t('helpBtn')}
-                        title={t('tooltipHelp')}
-                        onClick={() => setActiveModal(HELP_MODAL_ID)}
-                      >
-                        <Icon24HelpOutline />
-                      </PanelHeaderButton>
-                    </>
+                    <PanelHeaderButton
+                      aria-label={t('helpBtn')}
+                      title={t('tooltipHelp')}
+                      onClick={() => setActiveModal(HELP_MODAL_ID)}
+                    >
+                      <Icon24HelpOutline />
+                    </PanelHeaderButton>
                   )}
                 </div>
               }
@@ -820,6 +864,23 @@ function AppContent({
                   />
                 )}
 
+                <OwnerAndAlbumBar
+                  userId={store.userId}
+                  ownerId={store.ownerId}
+                  groups={store.groups}
+                  albums={albums}
+                  srcAlbum={store.srcAlbum}
+                  dstAlbum={store.dstAlbum}
+                  srcPhotosCount={store.totalPhotosCount}
+                  dstAlbumCount={store.dstAlbumCount}
+                  disabled={store.loadingAlbums || isTaskBusy}
+                  onOwnerChange={(nextOwnerId) => void store.setOwner(runtime, nextOwnerId)}
+                  onSrcAlbumChange={(nextSrc) => void store.setSrcAlbum(runtime, nextSrc)}
+                  onDstAlbumChange={(nextDst) => void store.setDstAlbum(runtime, nextDst)}
+                  onOpenCreateAlbum={() => setActiveModal(CREATE_ALBUM_MODAL_ID)}
+                  onRefreshAlbums={() => void store.refreshAlbums(runtime)}
+                />
+
                 <TaskProgressCard
                   snapshot={taskSnapshot}
                   onPause={() => runtime.taskEngine.pause('manual')}
@@ -853,23 +914,6 @@ function AppContent({
                     />
                   </Group>
                 )}
-
-                <OwnerAndAlbumBar
-                  userId={store.userId}
-                  ownerId={store.ownerId}
-                  groups={store.groups}
-                  albums={albums}
-                  srcAlbum={store.srcAlbum}
-                  dstAlbum={store.dstAlbum}
-                  srcPhotosCount={store.totalPhotosCount}
-                  dstAlbumCount={store.dstAlbumCount}
-                  disabled={store.loadingAlbums || isTaskBusy}
-                  onOwnerChange={(nextOwnerId) => void store.setOwner(runtime, nextOwnerId)}
-                  onSrcAlbumChange={(nextSrc) => void store.setSrcAlbum(runtime, nextSrc)}
-                  onDstAlbumChange={(nextDst) => void store.setDstAlbum(runtime, nextDst)}
-                  onOpenCreateAlbum={() => setActiveModal(CREATE_ALBUM_MODAL_ID)}
-                  onRefreshAlbums={() => void store.refreshAlbums(runtime)}
-                />
 
                 <Group className="mp-gallery-group">
                   <div className="mp-sticky-controls">

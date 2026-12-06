@@ -19,7 +19,7 @@ import {
   slicePhotoPage,
 } from '../domain/photos';
 import type {
-  DuplicateKeepRule,
+  DuplicateKeepCriterion,
   FilterCriteria,
   SortRule,
   UserPreferencesV1,
@@ -29,6 +29,7 @@ import type {
 } from '../domain/types';
 import type { AppRuntime } from '../services/runtime';
 import { DEFAULT_FILTERS, DEFAULT_PREFERENCES } from '../storage/preferencesStore';
+import type { DuplicateScanCache } from '../tasks/runners/duplicateScanRunner';
 
 export interface LoadingProgress {
   loaded: number;
@@ -53,6 +54,7 @@ interface WorkspaceState {
   fullAlbumCache: VkPhoto[] | null;
   duplicateGroups: DuplicateGroup[];
   duplicatesPhotos: VkPhoto[];
+  lastDuplicateScanCache: DuplicateScanCache | null;
   dirtyPage: boolean;
 
   loadingAlbums: boolean;
@@ -93,12 +95,12 @@ interface WorkspaceState {
   toggleSelectVisible: (visibleIds: number[]) => void;
   clearSelection: () => void;
 
-  setDuplicateResults: (groups: DuplicateGroup[]) => void;
+  setDuplicateResults: (groups: DuplicateGroup[], scanCache?: DuplicateScanCache | null) => void;
   updateDuplicatePreferences: (
     runtime: AppRuntime,
     settings: {
       similarityThreshold: number;
-      keepRule: DuplicateKeepRule;
+      keepRuleOrder: DuplicateKeepCriterion[];
       includeWallProfile: boolean;
     },
   ) => Promise<void>;
@@ -182,6 +184,7 @@ const INITIAL_STATE = {
   fullAlbumCache: null as VkPhoto[] | null,
   duplicateGroups: [] as DuplicateGroup[],
   duplicatesPhotos: [] as VkPhoto[],
+  lastDuplicateScanCache: null as DuplicateScanCache | null,
   dirtyPage: false,
 
   loadingAlbums: false,
@@ -401,6 +404,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         fullAlbumCache: null,
         duplicateGroups: [],
         duplicatesPhotos: [],
+        lastDuplicateScanCache: null,
         dirtyPage: false,
         selectedIds: [],
         allSelected: false,
@@ -552,6 +556,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
           : null;
         const nextDupGroups = pruneOrphanDuplicateGroups(s.duplicateGroups, movedSet);
         const nextDups = flattenDuplicateGroups(nextDupGroups);
+        const nextScanCache = s.lastDuplicateScanCache
+          ? {
+              ...s.lastDuplicateScanCache,
+              candidates:
+                s.lastDuplicateScanCache.srcAlbumId !== null
+                  ? s.lastDuplicateScanCache.candidates.filter((c) => !movedSet.has(c.id))
+                  : s.lastDuplicateScanCache.candidates,
+            }
+          : null;
         const isDupView = s.srcAlbum === VIRTUAL_ALBUM_IDS.DUPLICATES;
         const finalPagePhotos = isDupView
           ? slicePhotoPage(
@@ -579,6 +592,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
           fullAlbumCache: nextFull,
           duplicateGroups: nextDupGroups,
           duplicatesPhotos: nextDups,
+          lastDuplicateScanCache: nextScanCache,
           totalPhotosCount: finalTotal,
           pagesCount: computePagesCount(finalTotal, APP_CONFIG.PHOTOS_PER_PAGE),
           dstAlbumCount: nextDstCount,
@@ -655,7 +669,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
           );
           const smartIds = selectDuplicatesByRule(
             visibleGroups,
-            state.preferences.duplicateKeepRule,
+            state.preferences.duplicateKeepRuleOrder,
           );
           set({ allSelected: false, selectedIds: smartIds, lastClickedIndex: null });
         }
@@ -710,14 +724,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       set({ allSelected: false, selectedIds: [], lastClickedIndex: null });
     },
 
-    setDuplicateResults(groups) {
+    setDuplicateResults(groups, scanCache) {
       const flat = flattenDuplicateGroups(groups);
       const pagesCount = computePagesCount(flat.length, APP_CONFIG.PHOTOS_PER_PAGE);
       const firstPage = slicePhotoPage(flat, 0, APP_CONFIG.PHOTOS_PER_PAGE);
-      set({
+      set((s) => ({
         srcAlbum: VIRTUAL_ALBUM_IDS.DUPLICATES,
         duplicateGroups: groups,
         duplicatesPhotos: flat,
+        lastDuplicateScanCache: scanCache !== undefined ? scanCache : s.lastDuplicateScanCache,
         totalPhotosCount: flat.length,
         pagesCount,
         currentPage: 0,
@@ -728,13 +743,14 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
         selectedIds: [],
         allSelected: false,
         lastClickedIndex: null,
-      });
+      }));
     },
 
     async updateDuplicatePreferences(runtime, settings) {
       const prefs = await runtime.preferencesStore.patch(get().preferences, {
         duplicateSimilarityThreshold: settings.similarityThreshold,
-        duplicateKeepRule: settings.keepRule,
+        duplicateKeepRule: settings.keepRuleOrder[0] ?? 'highestRes',
+        duplicateKeepRuleOrder: settings.keepRuleOrder,
         duplicateIncludeWallProfile: settings.includeWallProfile,
       });
       set({ preferences: prefs });

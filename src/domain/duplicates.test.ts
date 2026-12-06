@@ -8,7 +8,15 @@ import {
 } from './duplicates';
 import type { VkPhoto } from './types';
 
-function makePhoto(id: number, albumId: number, width: number, likes: number, date: number): VkPhoto {
+function makePhoto(
+  id: number,
+  albumId: number,
+  width: number,
+  likes: number,
+  date: number,
+  reposts: number = 0,
+  comments: number = 0,
+): VkPhoto {
   return {
     id,
     album_id: albumId,
@@ -17,8 +25,8 @@ function makePhoto(id: number, albumId: number, width: number, likes: number, da
     text: '',
     sizes: [{ type: 'y', url: `https://cdn.vk.ru/${id}.jpg`, width, height: Math.round(width * 0.75) }],
     likes: { count: likes },
-    comments: { count: 0 },
-    reposts: { count: 0 },
+    comments: { count: comments },
+    reposts: { count: reposts },
   };
 }
 
@@ -52,5 +60,30 @@ describe('duplicates domain rules', () => {
     // Album filter keeps only groups touching album 103
     const filtered = filterDuplicateGroupsByAlbum(groups, 103);
     expect(filtered.map((g) => g.groupId)).toEqual(['dup_1']);
+  });
+
+  it('applies hierarchical rule chains with tie-breaking and keeps first photo if all criteria tie', () => {
+    // Same resolution (800), photo 202 has more likes+reposts (10+5=15 vs 12+1=13)
+    const tieRes = [
+      makePhoto(201, 101, 800, 12, 1000, 1, 2),
+      makePhoto(202, 102, 800, 10, 2000, 5, 1),
+    ];
+    expect(
+      pickKeptPhotoId(tieRes, ['highestRes', 'mostLikes', 'oldest', 'mostComments']),
+    ).toBe(202);
+
+    // Reordering 'oldest' ahead of 'mostLikes' flips the winner to photo 201
+    expect(
+      pickKeptPhotoId(tieRes, ['highestRes', 'oldest', 'mostLikes', 'mostComments']),
+    ).toBe(201);
+
+    // Complete tie across all criteria -> final rule keeps first in group (301)
+    const allTied = [
+      makePhoto(301, 101, 800, 5, 1000, 2, 1),
+      makePhoto(302, 102, 800, 5, 1000, 2, 1),
+    ];
+    expect(
+      pickKeptPhotoId(allTied, ['highestRes', 'mostLikes', 'oldest', 'mostComments']),
+    ).toBe(301);
   });
 });

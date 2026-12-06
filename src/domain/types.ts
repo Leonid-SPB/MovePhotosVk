@@ -1,6 +1,8 @@
 export type SortRule = 'byOrder' | 'byDate' | 'byLikes' | 'byCommentsCnt' | 'byRandom';
 
-export type DuplicateKeepRule = 'highestRes' | 'mostLikes' | 'oldest' | 'first';
+export type DuplicateKeepCriterion = 'highestRes' | 'mostLikes' | 'oldest' | 'mostComments';
+
+export type DuplicateKeepRule = DuplicateKeepCriterion | 'first';
 
 export interface VkPhotoSize {
   type: string;
@@ -56,6 +58,7 @@ export interface UserPreferencesV1 {
   filters: FilterCriteria;
   duplicateSimilarityThreshold: number;
   duplicateKeepRule: DuplicateKeepRule;
+  duplicateKeepRuleOrder: DuplicateKeepCriterion[];
   duplicateIncludeWallProfile: boolean;
   welcomed: boolean;
   favoriteReminderDismissed: boolean;

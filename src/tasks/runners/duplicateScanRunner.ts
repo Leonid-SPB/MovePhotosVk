@@ -3,8 +3,18 @@ import type { VkApiEndpoints } from '../../api/endpoints';
 import type { DuplicateGroup } from '../../domain/duplicates';
 import { getSmallHashUrl } from '../../domain/photos';
 import type { VkPhoto } from '../../domain/types';
+import type { DuplicateCandidate } from '../../workers/perceptualHash';
 import type { BackgroundWorkerClient } from '../../workers/workerClient';
 import type { TaskEngine, TaskSnapshot } from '../taskEngine';
+
+export interface DuplicateScanCache {
+  ownerId: number;
+  srcAlbumId: number | null;
+  includeWallProfile: boolean;
+  candidates: DuplicateCandidate[];
+  rawPhotosById: Record<number, VkPhoto>;
+  enrichedPhotosById: Record<number, VkPhoto>;
+}
 
 export interface DuplicateScanOptions {
   ownerId: number;
@@ -23,11 +33,24 @@ export interface DuplicateScanOptions {
   };
 }
 
+export interface DuplicateReclusterOptions {
+  cache: DuplicateScanCache;
+  similarityThreshold: number;
+  endpoints: VkApiEndpoints;
+  worker: BackgroundWorkerClient;
+  taskEngine: TaskEngine;
+  labels: {
+    clustering: string;
+    enriching: string;
+  };
+}
+
 export interface DuplicateScanOutcome {
   snapshot: TaskSnapshot;
   groups: DuplicateGroup[];
   totalScanned: number;
   failedHashCount: number;
+  scanCache: DuplicateScanCache | null;
 }
 
 const MAX_SCAN_PHOTOS = 1_000_000;
@@ -38,6 +61,7 @@ export async function runDuplicateScanTask(
   let groups: DuplicateGroup[] = [];
   let totalScanned = 0;
   let failedHashCount = 0;
+  let scanCache: DuplicateScanCache | null = null;
 
   const snapshot = await options.taskEngine.runTask({
     type: 'duplicate_scan',
@@ -198,15 +222,30 @@ export async function runDuplicateScanTask(
       }
 
       const hashById = new Map(hashRes.results.map((r) => [r.id, r.hashHex]));
-      const candidates = hashInputs.map((item) => ({
+      const candidates: DuplicateCandidate[] = hashInputs.map((item) => ({
         id: item.id,
         url: item.url,
         hashHex: hashById.get(item.id) ?? null,
       }));
 
+      const rawPhotosById: Record<number, VkPhoto> = {};
+      for (const [id, entry] of uniqueById.entries()) {
+        rawPhotosById[id] = entry.photo;
+      }
+
+      const enrichedPhotosById: Record<number, VkPhoto> = {};
+      scanCache = {
+        ownerId: options.ownerId,
+        srcAlbumId: options.srcAlbumId,
+        includeWallProfile: options.includeWallProfile,
+        candidates,
+        rawPhotosById,
+        enrichedPhotosById,
+      };
+
       await ctx.waitIfPaused();
 
-      // Stage 3: Union-Find clustering (URL filename + exact/fuzzy perceptual hash)
+      // Stage 3: Complete-linkage clustering (URL filename + exact/fuzzy perceptual hash)
       ctx.reportProgress({
         processed: 0,
         total: 1,
@@ -250,11 +289,14 @@ export async function runDuplicateScanTask(
         },
       );
 
-      const enrichedById = new Map(enrichedList.map((p) => [p.id, p]));
+      for (const photo of enrichedList) {
+        enrichedPhotosById[photo.id] = photo;
+      }
+
       const builtGroups: DuplicateGroup[] = [];
       for (const cluster of clusters) {
         const groupPhotos = cluster.photoIds
-          .map((id) => enrichedById.get(id) ?? uniqueById.get(id)?.photo)
+          .map((id) => enrichedPhotosById[id] ?? rawPhotosById[id])
           .filter((p): p is VkPhoto => Boolean(p))
           .sort((a, b) => a.album_id - b.album_id || a.id - b.id);
 
@@ -276,5 +318,103 @@ export async function runDuplicateScanTask(
     groups,
     totalScanned,
     failedHashCount,
+    scanCache,
+  };
+}
+
+/**
+ * Re-clusters previously hashed photos from `DuplicateScanCache` at a new similarity threshold,
+ * avoiding redundant photo downloads and hashing while enriching only newly matched IDs.
+ */
+export async function runDuplicateReclusterTask(
+  options: DuplicateReclusterOptions,
+): Promise<DuplicateScanOutcome> {
+  const { cache } = options;
+  let groups: DuplicateGroup[] = [];
+  const nextEnrichedById: Record<number, VkPhoto> = { ...cache.enrichedPhotosById };
+
+  const snapshot = await options.taskEngine.runTask({
+    type: 'duplicate_scan',
+    ownerId: cache.ownerId,
+    label: options.labels.clustering,
+    total: 1,
+    run: async (ctx) => {
+      ctx.reportProgress({
+        processed: 0,
+        total: 1,
+        label: options.labels.clustering,
+      });
+
+      const clusters = await options.worker.clusterDuplicates(
+        cache.candidates,
+        options.similarityThreshold,
+      );
+
+      if (clusters.length === 0) {
+        groups = [];
+        return { undoRecord: null };
+      }
+
+      await ctx.waitIfPaused();
+
+      const missingIds = clusters
+        .flatMap((c) => c.photoIds)
+        .filter((id) => !nextEnrichedById[id]);
+
+      if (missingIds.length > 0) {
+        let enrichedCount = 0;
+        ctx.reportProgress({
+          processed: 0,
+          total: missingIds.length,
+          label: options.labels.enriching,
+        });
+
+        const enrichedList = await options.endpoints.getPhotosByIds(cache.ownerId, missingIds, {
+          noExtended: false,
+          signal: ctx.signal,
+          onProgress: (delta, total) => {
+            enrichedCount += delta;
+            ctx.reportProgress({
+              processed: enrichedCount,
+              total,
+              label: options.labels.enriching,
+            });
+          },
+        });
+
+        for (const photo of enrichedList) {
+          nextEnrichedById[photo.id] = photo;
+        }
+      }
+
+      const builtGroups: DuplicateGroup[] = [];
+      for (const cluster of clusters) {
+        const groupPhotos = cluster.photoIds
+          .map((id) => nextEnrichedById[id] ?? cache.rawPhotosById[id])
+          .filter((p): p is VkPhoto => Boolean(p))
+          .sort((a, b) => a.album_id - b.album_id || a.id - b.id);
+
+        if (groupPhotos.length >= 2) {
+          builtGroups.push({
+            groupId: cluster.groupId,
+            photos: groupPhotos,
+          });
+        }
+      }
+
+      groups = builtGroups;
+      return { undoRecord: null };
+    },
+  });
+
+  return {
+    snapshot,
+    groups,
+    totalScanned: cache.candidates.length,
+    failedHashCount: cache.candidates.filter((c) => c.hashHex === null).length,
+    scanCache: {
+      ...cache,
+      enrichedPhotosById: nextEnrichedById,
+    },
   };
 }

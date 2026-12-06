@@ -1,7 +1,6 @@
 import { useEffect, useState } from 'react';
 import {
   Button,
-  CustomSelect,
   Div,
   Footnote,
   FormItem,
@@ -14,52 +13,84 @@ import {
   Switch,
 } from '@vkontakte/vkui';
 import { Icon24Cancel } from '@vkontakte/icons';
-import type { DuplicateKeepRule } from '../../domain/types';
+import type { DuplicateKeepCriterion } from '../../domain/types';
 import { useI18n } from '../../i18n';
+import { normalizeDuplicateKeepOrder } from '../../storage/preferencesStore';
+import { HASH_BITS, MAX_SIMILARITY_THRESHOLD } from '../../workers/perceptualHash';
+import { KeepRuleBuilder } from './KeepRuleBuilder';
 
 export const DUPLICATE_SETTINGS_MODAL_ID = 'duplicate-settings-modal';
 
 export interface DuplicateScanSettings {
   similarityThreshold: number;
-  keepRule: DuplicateKeepRule;
+  keepRuleOrder: DuplicateKeepCriterion[];
   includeWallProfile: boolean;
 }
 
 interface DuplicateSettingsModalProps {
   id: string;
   scopeAlbumTitle: string | null;
+  hasCachedScan: boolean;
+  cachedIncludeWallProfile: boolean;
   settings: DuplicateScanSettings;
   busy: boolean;
   onClose: () => void;
-  onStartScan: (settings: DuplicateScanSettings) => void;
+  onStartScan: (settings: DuplicateScanSettings, forceRescan?: boolean) => void;
+}
+
+const MAX_THRESHOLD_PCT = Math.round(MAX_SIMILARITY_THRESHOLD * 100);
+
+function toHalfPercent(threshold: number): number {
+  const clamped = Math.max(0, Math.min(MAX_SIMILARITY_THRESHOLD, threshold));
+  return Math.round(clamped * 200) / 2;
 }
 
 export function DuplicateSettingsModal({
   id,
   scopeAlbumTitle,
+  hasCachedScan,
+  cachedIncludeWallProfile,
   settings,
   busy,
   onClose,
   onStartScan,
 }: DuplicateSettingsModalProps) {
   const { t } = useI18n();
-  const [thresholdPct, setThresholdPct] = useState(Math.round(settings.similarityThreshold * 100));
-  const [keepRule, setKeepRule] = useState<DuplicateKeepRule>(settings.keepRule);
+  const [thresholdPct, setThresholdPct] = useState(() =>
+    toHalfPercent(settings.similarityThreshold),
+  );
+  const [keepRuleOrder, setKeepRuleOrder] = useState<DuplicateKeepCriterion[]>(() =>
+    normalizeDuplicateKeepOrder(settings.keepRuleOrder),
+  );
   const [includeWallProfile, setIncludeWallProfile] = useState(settings.includeWallProfile);
 
   useEffect(() => {
-    setThresholdPct(Math.round(settings.similarityThreshold * 100));
-    setKeepRule(settings.keepRule);
+    setThresholdPct(toHalfPercent(settings.similarityThreshold));
+    setKeepRuleOrder(normalizeDuplicateKeepOrder(settings.keepRuleOrder));
     setIncludeWallProfile(settings.includeWallProfile);
   }, [settings]);
 
-  const handleStart = () => {
+  const canUseCache =
+    hasCachedScan && (scopeAlbumTitle !== null || includeWallProfile === cachedIncludeWallProfile);
+
+  const bitTolerance =
+    thresholdPct > 0 ? Math.max(1, Math.round((thresholdPct / 100) * HASH_BITS)) : 0;
+
+  const thresholdDisplay =
+    thresholdPct === 0
+      ? t('dupSimilarityExact')
+      : `${thresholdPct}% (≤ ${bitTolerance} ${t('dupSimilarityBitsUnit')})`;
+
+  const handleSubmit = (forceRescan: boolean) => {
     onClose();
-    onStartScan({
-      similarityThreshold: thresholdPct / 100,
-      keepRule,
-      includeWallProfile,
-    });
+    onStartScan(
+      {
+        similarityThreshold: Math.min(MAX_SIMILARITY_THRESHOLD, thresholdPct / 100),
+        keepRuleOrder,
+        includeWallProfile,
+      },
+      forceRescan,
+    );
   };
 
   return (
@@ -86,37 +117,29 @@ export function DuplicateSettingsModal({
               ? `${t('dupScopeSingle')}: ${scopeAlbumTitle}`
               : t('dupScopeAll')}
           </Footnote>
+          {canUseCache && (
+            <Footnote style={{ marginTop: 6, color: 'var(--vkui--color_text_accent, #2688eb)' }}>
+              {t('dupCachedHint')}
+            </Footnote>
+          )}
         </Div>
 
         <FormItem
-          top={`${t('dupSimilarityLabel')}: ${thresholdPct === 0 ? t('dupSimilarityExact') : `${thresholdPct}%`}`}
+          top={`${t('dupSimilarityLabel')}: ${thresholdDisplay}`}
           bottom={t('dupSimilarityHint')}
         >
           <Slider
             aria-label={t('dupSimilarityLabel')}
             min={0}
-            max={15}
-            step={1}
+            max={MAX_THRESHOLD_PCT}
+            step={0.5}
             value={thresholdPct}
-            onChange={(val) => setThresholdPct(val)}
+            onChange={(val) => setThresholdPct(Math.round(val * 2) / 2)}
           />
         </FormItem>
 
         <FormItem top={t('dupKeepRuleLabel')} bottom={t('dupKeepRuleHint')}>
-          <CustomSelect
-            slotProps={{
-              select: { id: 'mp-dup-keep-select', name: 'keepRule' },
-              input: { id: 'mp-dup-keep-input', 'aria-label': t('dupKeepRuleLabel') },
-            }}
-            options={[
-              { value: 'highestRes', label: t('dupKeepHighestRes') },
-              { value: 'mostLikes', label: t('dupKeepMostLikes') },
-              { value: 'oldest', label: t('dupKeepOldest') },
-              { value: 'first', label: t('dupKeepFirst') },
-            ]}
-            value={keepRule}
-            onChange={(e) => setKeepRule(e.target.value as DuplicateKeepRule)}
-          />
+          <KeepRuleBuilder order={keepRuleOrder} onChange={setKeepRuleOrder} />
         </FormItem>
 
         {!scopeAlbumTitle && (
@@ -138,10 +161,20 @@ export function DuplicateSettingsModal({
 
         <Div>
           <div className="mp-toolbar-group">
-            <Button size="m" disabled={busy} onClick={handleStart}>
-              {t('dupStartBtn')}
+            <Button size="m" disabled={busy} onClick={() => handleSubmit(false)}>
+              {canUseCache ? t('dupRepeatBtn') : t('dupStartBtn')}
             </Button>
-            <Button size="m" mode="secondary" onClick={onClose}>
+            {canUseCache && (
+              <Button
+                size="m"
+                mode="secondary"
+                disabled={busy}
+                onClick={() => handleSubmit(true)}
+              >
+                {t('dupRescanBtn')}
+              </Button>
+            )}
+            <Button size="m" mode="outline" onClick={onClose}>
               {t('cancel')}
             </Button>
           </div>

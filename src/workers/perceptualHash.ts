@@ -1,6 +1,8 @@
 export const HASH_GRID_SIZE = 16;
+export const HASH_DIFF_GRID_SIZE = 17;
 export const HASH_BITS = HASH_GRID_SIZE * HASH_GRID_SIZE; // 256 bits
 export const HASH_WORDS = HASH_BITS / 32; // 8 x 32-bit words
+export const MAX_SIMILARITY_THRESHOLD = 0.08; // 8% max (20 bits out of 256)
 
 export interface PerceptualHashResult {
   hex: string;
@@ -62,6 +64,72 @@ export function computeAverageHashFromRgba(
     const base = w * 32;
     for (let bit = 0; bit < 32; bit++) {
       if ((grays[base + bit] ?? 0) >= avg) {
+        word |= 1 << bit;
+      }
+    }
+    const unsigned = word >>> 0;
+    words[w] = unsigned;
+    hex += unsigned.toString(16).padStart(8, '0');
+  }
+
+  return { hex, words };
+}
+
+/**
+ * Computes a 256-bit 2D structural difference hash (128 horizontal + 128 vertical gradient bits)
+ * from a 17x17 RGBA bitmap. Much more resistant to lighting/contrast false positives than aHash.
+ */
+export function computeDifferenceHashFromRgba(
+  rgba: Uint8ClampedArray,
+  gridSize: number = HASH_DIFF_GRID_SIZE,
+): PerceptualHashResult {
+  const area = gridSize * gridSize;
+  if (rgba.length < area * 4) {
+    throw new Error(`Expected at least ${area * 4} RGBA bytes, got ${rgba.length}`);
+  }
+
+  const grays = new Uint8Array(area);
+  for (let i = 0; i < area; i++) {
+    const j = i * 4;
+    const r = rgba[j] ?? 0;
+    const g = rgba[j + 1] ?? 0;
+    const b = rgba[j + 2] ?? 0;
+    // Perceptual luminance approximation (Rec. 601)
+    grays[i] = Math.round(0.299 * r + 0.587 * g + 0.114 * b);
+  }
+
+  const bits = new Uint8Array(HASH_BITS);
+  let bitIdx = 0;
+
+  // 128 horizontal gradient bits (16 rows x 8 pairs across 17px width)
+  for (let y = 0; y < 16; y++) {
+    const rowOffset = y * gridSize;
+    for (let cx = 0; cx < 8; cx++) {
+      const x = cx * 2;
+      const left = grays[rowOffset + x] ?? 0;
+      const right = grays[rowOffset + x + 2] ?? 0;
+      bits[bitIdx++] = left >= right ? 1 : 0;
+    }
+  }
+
+  // 128 vertical gradient bits (8 row-pairs x 16 cols across 17px height)
+  for (let cy = 0; cy < 8; cy++) {
+    const topOffset = cy * 2 * gridSize;
+    const bottomOffset = (cy * 2 + 2) * gridSize;
+    for (let x = 0; x < 16; x++) {
+      const top = grays[topOffset + x] ?? 0;
+      const bottom = grays[bottomOffset + x] ?? 0;
+      bits[bitIdx++] = top >= bottom ? 1 : 0;
+    }
+  }
+
+  const words = new Uint32Array(HASH_WORDS);
+  let hex = '';
+  for (let w = 0; w < HASH_WORDS; w++) {
+    let word = 0;
+    const base = w * 32;
+    for (let bit = 0; bit < 32; bit++) {
+      if (bits[base + bit] === 1) {
         word |= 1 << bit;
       }
     }
@@ -201,18 +269,74 @@ export function clusterDuplicates(
     }
   }
 
-  // 3. Optional fuzzy Hamming similarity pass on unique hashes
+  // 3. Optional fuzzy Hamming similarity pass on unique hashes using complete-linkage
+  // clustering (prevents transitive chain explosions of unrelated photos)
   if (threshold > 0 && uniqueHashed.length > 1) {
-    const maxBitDiff = Math.floor(Math.min(1, threshold) * HASH_BITS);
+    const clampedThreshold = Math.min(1, threshold);
+    const maxBitDiff = Math.max(1, Math.round(clampedThreshold * HASH_BITS));
+
+    const edges: Array<{ u: number; v: number; dist: number }> = [];
     for (let i = 0; i < uniqueHashed.length; i++) {
       const a = uniqueHashed[i];
       if (!a) continue;
       for (let j = i + 1; j < uniqueHashed.length; j++) {
         const b = uniqueHashed[j];
         if (!b) continue;
-        if (hammingDistanceWords(a.words, b.words) <= maxBitDiff) {
-          uf.union(a.idx, b.idx);
+        const dist = hammingDistanceWords(a.words, b.words);
+        if (dist <= maxBitDiff) {
+          edges.push({ u: i, v: j, dist });
         }
+      }
+    }
+
+    // Merge closest pairs first, only if all pairwise distances across both clusters stay <= maxBitDiff
+    edges.sort((e1, e2) => e1.dist - e2.dist);
+
+    const clusterHashes = new Map<number, number[]>();
+    for (let i = 0; i < uniqueHashed.length; i++) {
+      const root = uf.find(uniqueHashed[i]!.idx);
+      const list = clusterHashes.get(root);
+      if (list) {
+        list.push(i);
+      } else {
+        clusterHashes.set(root, [i]);
+      }
+    }
+
+    for (const edge of edges) {
+      const itemU = uniqueHashed[edge.u];
+      const itemV = uniqueHashed[edge.v];
+      if (!itemU || !itemV) continue;
+
+      const rootU = uf.find(itemU.idx);
+      const rootV = uf.find(itemV.idx);
+      if (rootU === rootV) continue;
+
+      const listU = clusterHashes.get(rootU) ?? [edge.u];
+      const listV = clusterHashes.get(rootV) ?? [edge.v];
+
+      let withinDiameter = true;
+      for (const aIdx of listU) {
+        const aWords = uniqueHashed[aIdx]?.words;
+        if (!aWords) continue;
+        for (const bIdx of listV) {
+          const bWords = uniqueHashed[bIdx]?.words;
+          if (!bWords) continue;
+          if (hammingDistanceWords(aWords, bWords) > maxBitDiff) {
+            withinDiameter = false;
+            break;
+          }
+        }
+        if (!withinDiameter) break;
+      }
+
+      if (withinDiameter) {
+        uf.union(rootU, rootV);
+        const newRoot = uf.find(rootU);
+        const merged = [...listU, ...listV];
+        clusterHashes.delete(rootU);
+        clusterHashes.delete(rootV);
+        clusterHashes.set(newRoot, merged);
       }
     }
   }

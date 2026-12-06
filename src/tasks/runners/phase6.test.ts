@@ -8,7 +8,10 @@ import type { VkBridgeAdapter } from '../../platform/vkBridge';
 import { createMemoryTaskDb } from '../../storage/taskDb';
 import { BackgroundWorkerClient } from '../../workers/workerClient';
 import { TaskEngine } from '../taskEngine';
-import { runDuplicateScanTask } from './duplicateScanRunner';
+import {
+  runDuplicateReclusterTask,
+  runDuplicateScanTask,
+} from './duplicateScanRunner';
 import { runExportTask } from './exportRunner';
 
 const sampleExportPhotos: VkPhoto[] = [
@@ -112,6 +115,25 @@ describe('Phase 6 runners (duplicateScan & export)', () => {
     expect(outcome.snapshot.status).toBe('completed');
     expect(outcome.groups.length).toBe(1);
     expect(outcome.groups[0]?.photos.map((p) => p.id)).toEqual([8001, 8002]);
+    expect(outcome.scanCache).not.toBeNull();
+
+    // Re-clustering from scanCache must NOT call hashImages again
+    const hashSpy = vi.spyOn(worker, 'hashImages');
+    hashSpy.mockClear();
+    const reclustered = await runDuplicateReclusterTask({
+      cache: outcome.scanCache!,
+      similarityThreshold: 0.02,
+      endpoints,
+      worker,
+      taskEngine,
+      labels: {
+        clustering: 'Clustering',
+        enriching: 'Enriching',
+      },
+    });
+    expect(reclustered.snapshot.status).toBe('completed');
+    expect(reclustered.groups.length).toBe(1);
+    expect(hashSpy).not.toHaveBeenCalled();
   });
 
   it('runExportTask produces ZIP on capable desktop browsers and falls back to HTML on restricted WebViews', async () => {

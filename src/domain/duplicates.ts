@@ -1,9 +1,31 @@
 import { getMaxResolution } from './photos';
-import type { DuplicateKeepRule, VkPhoto } from './types';
+import type { DuplicateKeepCriterion, DuplicateKeepRule, VkPhoto } from './types';
 
 export interface DuplicateGroup {
   groupId: string;
   photos: VkPhoto[];
+}
+
+export function reorderKeepRules(
+  list: readonly DuplicateKeepCriterion[],
+  fromIndex: number,
+  toIndex: number,
+): DuplicateKeepCriterion[] {
+  if (
+    fromIndex < 0 ||
+    toIndex < 0 ||
+    fromIndex >= list.length ||
+    toIndex >= list.length ||
+    fromIndex === toIndex
+  ) {
+    return [...list];
+  }
+  const copy = [...list];
+  const [moved] = copy.splice(fromIndex, 1);
+  if (moved) {
+    copy.splice(toIndex, 0, moved);
+  }
+  return copy;
 }
 
 function resolutionArea(photo: VkPhoto): number {
@@ -12,41 +34,77 @@ function resolutionArea(photo: VkPhoto): number {
 }
 
 /**
- * Determines which single photo to KEEP inside a duplicate group according to the chosen rule.
+ * Compares two candidate photos on a single keep criterion.
+ * Returns > 0 if `a` is strictly preferred over `b` to KEEP, < 0 if `b` is preferred, 0 if tied.
  */
-export function pickKeptPhotoId(photos: VkPhoto[], rule: DuplicateKeepRule): number | null {
+function compareByCriterion(
+  a: VkPhoto,
+  b: VkPhoto,
+  criterion: DuplicateKeepCriterion,
+): number {
+  switch (criterion) {
+    case 'highestRes':
+      return resolutionArea(a) - resolutionArea(b);
+    case 'mostLikes': {
+      const engagementDiff =
+        a.likes.count + a.reposts.count - (b.likes.count + b.reposts.count);
+      return engagementDiff !== 0 ? engagementDiff : a.likes.count - b.likes.count;
+    }
+    case 'mostComments':
+      return a.comments.count - b.comments.count;
+    case 'oldest':
+      return b.date - a.date; // smaller unix timestamp = older = preferred
+  }
+}
+
+function resolveRuleChain(
+  ruleOrOrder: DuplicateKeepRule | readonly DuplicateKeepCriterion[],
+): DuplicateKeepCriterion[] {
+  if (Array.isArray(ruleOrOrder)) {
+    return [...ruleOrOrder];
+  }
+  switch (ruleOrOrder) {
+    case 'first':
+      return [];
+    case 'highestRes':
+      return ['highestRes', 'mostLikes', 'mostComments', 'oldest'];
+    case 'mostLikes':
+      return ['mostLikes', 'mostComments', 'highestRes', 'oldest'];
+    case 'mostComments':
+      return ['mostComments', 'mostLikes', 'highestRes', 'oldest'];
+    case 'oldest':
+      return ['oldest', 'mostLikes', 'mostComments', 'highestRes'];
+    default:
+      return ['mostLikes', 'mostComments', 'highestRes', 'oldest'];
+  }
+}
+
+/**
+ * Determines which single photo to KEEP inside a duplicate group using a hierarchical rule chain.
+ * Each rule breaks ties left-to-right; if all rules tie, the first photo in the group is kept.
+ */
+export function pickKeptPhotoId(
+  photos: VkPhoto[],
+  ruleOrOrder: DuplicateKeepRule | readonly DuplicateKeepCriterion[],
+): number | null {
   if (photos.length === 0) return null;
-  if (rule === 'first') {
+
+  const chain = resolveRuleChain(ruleOrOrder);
+  if (chain.length === 0) {
     return photos[0]?.id ?? null;
   }
 
   let best = photos[0]!;
   for (let i = 1; i < photos.length; i++) {
     const cand = photos[i]!;
-    if (rule === 'highestRes') {
-      const areaDiff = resolutionArea(cand) - resolutionArea(best);
-      if (
-        areaDiff > 0 ||
-        (areaDiff === 0 && cand.likes.count > best.likes.count) ||
-        (areaDiff === 0 && cand.likes.count === best.likes.count && cand.date < best.date)
-      ) {
+    for (const criterion of chain) {
+      const cmp = compareByCriterion(cand, best, criterion);
+      if (cmp > 0) {
         best = cand;
+        break;
       }
-    } else if (rule === 'mostLikes') {
-      const likesDiff = cand.likes.count - best.likes.count;
-      if (
-        likesDiff > 0 ||
-        (likesDiff === 0 && resolutionArea(cand) > resolutionArea(best)) ||
-        (likesDiff === 0 && resolutionArea(cand) === resolutionArea(best) && cand.date < best.date)
-      ) {
-        best = cand;
-      }
-    } else if (rule === 'oldest') {
-      if (
-        cand.date < best.date ||
-        (cand.date === best.date && resolutionArea(cand) > resolutionArea(best))
-      ) {
-        best = cand;
+      if (cmp < 0) {
+        break;
       }
     }
   }
@@ -59,12 +117,12 @@ export function pickKeptPhotoId(photos: VkPhoto[], rule: DuplicateKeepRule): num
  */
 export function selectDuplicatesByRule(
   groups: DuplicateGroup[],
-  rule: DuplicateKeepRule,
+  ruleOrOrder: DuplicateKeepRule | readonly DuplicateKeepCriterion[],
 ): number[] {
   const toSelect: number[] = [];
   for (const group of groups) {
     if (group.photos.length < 2) continue;
-    const keepId = pickKeptPhotoId(group.photos, rule);
+    const keepId = pickKeptPhotoId(group.photos, ruleOrOrder);
     for (const photo of group.photos) {
       if (photo.id !== keepId) {
         toSelect.push(photo.id);
