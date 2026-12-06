@@ -1,8 +1,8 @@
 import type { TimerAdapter } from '../api/rateLimiter';
 import {
   clusterDuplicates,
-  computeAverageHashFromRgba,
-  HASH_GRID_SIZE,
+  computeDifferenceHashFromRgba,
+  HASH_DIFF_GRID_SIZE,
   type DuplicateCandidate,
   type DuplicateCluster,
 } from './perceptualHash';
@@ -39,16 +39,16 @@ async function hashImageOnMainThread(url: string): Promise<string> {
     img.onload = () => {
       try {
         const canvas = document.createElement('canvas');
-        canvas.width = HASH_GRID_SIZE;
-        canvas.height = HASH_GRID_SIZE;
+        canvas.width = HASH_DIFF_GRID_SIZE;
+        canvas.height = HASH_DIFF_GRID_SIZE;
         const ctx = canvas.getContext('2d', { willReadFrequently: true });
         if (!ctx) {
           reject(new Error('Failed to acquire 2d canvas context'));
           return;
         }
-        ctx.drawImage(img, 0, 0, HASH_GRID_SIZE, HASH_GRID_SIZE);
-        const data = ctx.getImageData(0, 0, HASH_GRID_SIZE, HASH_GRID_SIZE).data;
-        resolve(computeAverageHashFromRgba(data, HASH_GRID_SIZE).hex);
+        ctx.drawImage(img, 0, 0, HASH_DIFF_GRID_SIZE, HASH_DIFF_GRID_SIZE);
+        const data = ctx.getImageData(0, 0, HASH_DIFF_GRID_SIZE, HASH_DIFF_GRID_SIZE).data;
+        resolve(computeDifferenceHashFromRgba(data, HASH_DIFF_GRID_SIZE).hex);
       } catch (err) {
         reject(err instanceof Error ? err : new Error(String(err)));
       }

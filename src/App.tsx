@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AdaptivityProvider,
+  Alert,
   AppRoot,
   Banner,
   Button,
@@ -124,6 +125,7 @@ const IDLE_TASK_SNAPSHOT: TaskSnapshot = {
   failedCount: 0,
   errorMessage: null,
   pauseReason: null,
+  etaSeconds: null,
 };
 
 function isUserCancelledBridgeError(err: unknown): boolean {
@@ -184,6 +186,13 @@ function AppContent({
   const [canRecommend, setCanRecommend] = useState(false);
   const [welcomeShownThisSession, setWelcomeShownThisSession] = useState(false);
   const [bookmarkReminderHidden, setBookmarkReminderHidden] = useState(false);
+  const [savedWarningDismissed, setSavedWarningDismissed] = useState(false);
+  const [confirmAlert, setConfirmAlert] = useState<{
+    title: string;
+    description: string;
+    confirmLabel: string;
+    onConfirm: () => void;
+  } | null>(null);
   const [activeModal, setActiveModal] = useState<string | null>(null);
   const [lightboxState, setLightboxState] = useState<{ open: boolean; index: number }>({
     open: false,
@@ -238,6 +247,14 @@ function AppContent({
     () => store.albumsByOwner[store.ownerId] ?? [],
     [store.albumsByOwner, store.ownerId],
   );
+  const srcAlbumObj = useMemo(
+    () =>
+      typeof store.srcAlbum === 'number'
+        ? albums.find((a) => a.id === store.srcAlbum)
+        : undefined,
+    [albums, store.srcAlbum],
+  );
+  const effectiveReorderAlbumCount = Math.max(store.totalPhotosCount, srcAlbumObj?.size ?? 0);
   const albumTitleMap = useMemo(() => {
     const map: Record<number, string> = {};
     for (const a of albums) {
@@ -389,15 +406,9 @@ function AppContent({
     [albumTitleMap, t],
   );
 
-  const handlePrimaryAction = useCallback(async () => {
-    if (!runtime || isTaskBusy) return;
-    store.clearMessages();
-
-    if (actionMode === 'export') {
-      const selectedSet = new Set(store.selectedIds);
-      const exportPool = isDuplicatesView ? lightboxPhotos : store.pagePhotos;
-      const exportPhotos = exportPool.filter((p) => store.allSelected || selectedSet.has(p.id));
-      if (exportPhotos.length === 0) return;
+  const executeExportAction = useCallback(
+    async (exportPhotos: VkPhoto[]) => {
+      if (!runtime || exportPhotos.length === 0) return;
 
       const srcAlbumDescription =
         typeof store.srcAlbum === 'number'
@@ -420,42 +431,95 @@ function AppContent({
         store.setWarning(t('exportUnsupportedNote'));
       }
       store.clearSelection();
+    },
+    [runtime, store, albums, getAlbumLabel, capabilities.supportsBlobDownload, t],
+  );
+
+  const executeReorderAction = useCallback(async () => {
+    if (!runtime || typeof store.srcAlbum !== 'number' || store.srcAlbum <= 0) return;
+
+    const { previousPhotoIds, orderedPhotoIds } = await store.prepareReorderLists(runtime);
+    const alreadyInOrder =
+      orderedPhotoIds.length === previousPhotoIds.length &&
+      orderedPhotoIds.every((id, idx) => id === previousPhotoIds[idx]);
+    if (orderedPhotoIds.length < 2 || alreadyInOrder) {
+      store.setWarning(t('reorderUnchangedNote'));
+      return;
+    }
+
+    const outcome = await runReorderTask({
+      ownerId: store.ownerId,
+      albumId: store.srcAlbum,
+      albumTitle: getAlbumLabel(store.srcAlbum),
+      orderedPhotoIds,
+      previousPhotoIds,
+      endpoints: runtime.endpoints,
+      taskEngine: runtime.taskEngine,
+      label: t('taskTypeReorder'),
+    });
+
+    if (outcome.snapshot.status === 'completed') {
+      await store.resetOrderToAlbumDefault(runtime);
+    } else {
+      if (outcome.snapshot.status === 'aborted') {
+        store.setWarning(
+          `${t('reorderAbortedSummary')}: ${outcome.reorderedCount} / ${orderedPhotoIds.length}`,
+        );
+      }
+      await store.refreshCurrentPage(runtime);
+    }
+    await refreshTaskStorage();
+  }, [runtime, store, t, getAlbumLabel, refreshTaskStorage]);
+
+  const handlePrimaryAction = useCallback(async () => {
+    if (!runtime || isTaskBusy) return;
+    store.clearMessages();
+
+    if (actionMode === 'export') {
+      const selectedSet = new Set(store.selectedIds);
+      const exportPool = isDuplicatesView ? lightboxPhotos : store.pagePhotos;
+      const exportPhotos = exportPool.filter((p) => store.allSelected || selectedSet.has(p.id));
+      if (exportPhotos.length === 0) return;
+
+      if (
+        exportPhotos.length > 100 &&
+        (capabilities.isMobileWebView || !capabilities.supportsBlobDownload)
+      ) {
+        setConfirmAlert({
+          title: t('exportLargeMobileTitle'),
+          description: `${t('exportLargeMobileDesc')} (${exportPhotos.length})`,
+          confirmLabel: t('exportContinueBtn'),
+          onConfirm: () => {
+            void executeExportAction(exportPhotos);
+          },
+        });
+        return;
+      }
+
+      await executeExportAction(exportPhotos);
       return;
     }
 
     if (actionMode === 'reorder' && typeof store.srcAlbum === 'number' && store.srcAlbum > 0) {
       const unchanged = store.sortRule === 'byOrder' && !store.reverseOrder;
-      if (unchanged || store.totalPhotosCount < 2) {
+      if (unchanged || effectiveReorderAlbumCount < 2) {
         store.setWarning(t('reorderUnchangedNote'));
         return;
       }
 
-      const { previousPhotoIds, orderedPhotoIds } = await store.prepareReorderLists(runtime);
-      const alreadyInOrder =
-        orderedPhotoIds.length === previousPhotoIds.length &&
-        orderedPhotoIds.every((id, idx) => id === previousPhotoIds[idx]);
-      if (orderedPhotoIds.length < 2 || alreadyInOrder) {
-        store.setWarning(t('reorderUnchangedNote'));
+      if (hasActiveFilters(store.filters, false)) {
+        setConfirmAlert({
+          title: t('reorderFilteredTitle'),
+          description: t('reorderFilteredDesc'),
+          confirmLabel: t('actionReorder'),
+          onConfirm: () => {
+            void executeReorderAction();
+          },
+        });
         return;
       }
 
-      const outcome = await runReorderTask({
-        ownerId: store.ownerId,
-        albumId: store.srcAlbum,
-        albumTitle: getAlbumLabel(store.srcAlbum),
-        orderedPhotoIds,
-        previousPhotoIds,
-        endpoints: runtime.endpoints,
-        taskEngine: runtime.taskEngine,
-        label: t('taskTypeReorder'),
-      });
-
-      if (outcome.snapshot.status === 'completed') {
-        await store.resetOrderToAlbumDefault(runtime);
-      } else {
-        await store.refreshCurrentPage(runtime);
-      }
-      await refreshTaskStorage();
+      await executeReorderAction();
       return;
     }
 
@@ -476,18 +540,29 @@ function AppContent({
           return;
         }
 
-        await runMoveAllTask({
+        const totalPlanned = store.totalPhotosCount;
+        const outcome = await runMoveAllTask({
           ownerId: store.ownerId,
           srcAlbumId: store.srcAlbum,
           targetAlbumId: dstAlbumId,
           srcAlbumTitle: srcTitle,
           dstAlbumTitle: dstTitle,
-          totalPhotos: store.totalPhotosCount,
+          totalPhotos: totalPlanned,
           endpoints: runtime.endpoints,
           taskEngine: runtime.taskEngine,
           label: t('taskTypeMoveAll'),
           onBatchMoved: (ids) => store.removeMovedPhotos(ids, dstAlbumId),
         });
+
+        if (outcome.snapshot.status === 'aborted') {
+          store.setWarning(
+            `${t('moveAbortedSummary')}: ${outcome.movedCount} / ${totalPlanned}`,
+          );
+        } else if (outcome.snapshot.status === 'completed' && outcome.failedCount > 0) {
+          store.setWarning(
+            `${t('movePartialFailSummary')}: ${outcome.movedCount} (${t('taskErrorsLabel')}: ${outcome.failedCount})`,
+          );
+        }
 
         store.clearSelection();
         await store.refreshAlbums(runtime);
@@ -515,7 +590,7 @@ function AppContent({
         return;
       }
 
-      await runMoveSelectedTask({
+      const outcome = await runMoveSelectedTask({
         ownerId: store.ownerId,
         targetAlbumId: dstAlbumId,
         srcAlbumTitle: srcTitle,
@@ -526,6 +601,16 @@ function AppContent({
         label: t('taskTypeMoveSelected'),
         onBatchMoved: (ids) => store.removeMovedPhotos(ids, dstAlbumId),
       });
+
+      if (outcome.snapshot.status === 'aborted') {
+        store.setWarning(
+          `${t('moveAbortedSummary')}: ${outcome.movedCount} / ${itemsToMove.length}`,
+        );
+      } else if (outcome.snapshot.status === 'completed' && outcome.failedCount > 0) {
+        store.setWarning(
+          `${t('movePartialFailSummary')}: ${outcome.movedCount} (${t('taskErrorsLabel')}: ${outcome.failedCount})`,
+        );
+      }
 
       await store.refreshAlbums(runtime);
       if (useWorkspaceStore.getState().pagePhotos.length === 0) {
@@ -541,10 +626,13 @@ function AppContent({
     t,
     getAlbumLabel,
     refreshTaskStorage,
+    capabilities.isMobileWebView,
     capabilities.supportsBlobDownload,
     isDuplicatesView,
     lightboxPhotos,
-    albums,
+    executeExportAction,
+    executeReorderAction,
+    effectiveReorderAlbumCount,
   ]);
 
   const effectiveDupScopeAlbumId =
@@ -722,7 +810,7 @@ function AppContent({
   const canTriggerPrimaryAction =
     !isTaskBusy &&
     (actionMode === 'reorder'
-      ? store.totalPhotosCount >= 2
+      ? effectiveReorderAlbumCount >= 2
       : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0));
 
   const duplicateModalSettings = useMemo<DuplicateScanSettings>(
@@ -836,7 +924,8 @@ function AppContent({
   );
 
   return (
-    <SplitLayout modal={modal}>
+    <>
+      <SplitLayout modal={modal}>
       <SplitCol className="mp-split-col" autoSpaced>
         <View activePanel="main">
           <Panel id="main">
@@ -978,6 +1067,8 @@ function AppContent({
                   srcPhotosCount={store.totalPhotosCount}
                   dstAlbumCount={store.dstAlbumCount}
                   disabled={store.loadingAlbums || isTaskBusy}
+                  savedWarningDismissed={savedWarningDismissed}
+                  onDismissSavedWarning={() => setSavedWarningDismissed(true)}
                   onOwnerChange={handleOwnerChange}
                   onSrcAlbumChange={handleSrcAlbumChange}
                   onDstAlbumChange={handleDstAlbumChange}
@@ -1087,6 +1178,7 @@ function AppContent({
                         hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
                         loading={store.loadingPhotos}
                         loadingProgress={store.loadingProgress}
+                        onCancelLoad={store.cancelPhotoLoad}
                         onToggleSelect={store.toggleSelectPhoto}
                         onZoom={handleZoomPhoto}
                         onVisibleIdsChange={handleVisibleIdsChange}
@@ -1179,7 +1271,35 @@ function AppContent({
           </Panel>
         </View>
       </SplitCol>
-    </SplitLayout>
+      </SplitLayout>
+      {confirmAlert && (
+        <Alert
+          title={confirmAlert.title}
+          description={confirmAlert.description}
+          dismissLabel={t('close')}
+          actions={[
+            {
+              title: t('cancel'),
+              mode: 'cancel',
+              autoCloseDisabled: true,
+              action: () => setConfirmAlert(null),
+            },
+            {
+              title: confirmAlert.confirmLabel,
+              mode: 'default',
+              autoCloseDisabled: true,
+              action: () => {
+                const fn = confirmAlert.onConfirm;
+                setConfirmAlert(null);
+                fn();
+              },
+            },
+          ]}
+          onClose={() => setConfirmAlert(null)}
+          onClosed={() => setConfirmAlert(null)}
+        />
+      )}
+    </>
   );
 }
 

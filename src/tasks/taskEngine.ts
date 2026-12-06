@@ -14,6 +14,7 @@ export interface TaskSnapshot {
   failedCount: number;
   errorMessage: string | null;
   pauseReason: PauseReason;
+  etaSeconds: number | null;
 }
 
 export interface TaskProgressUpdate {
@@ -73,6 +74,7 @@ const IDLE_SNAPSHOT: TaskSnapshot = {
   failedCount: 0,
   errorMessage: null,
   pauseReason: null,
+  etaSeconds: null,
 };
 
 function createAbortError(): Error {
@@ -94,6 +96,8 @@ export class TaskEngine {
   private latestCheckpoint: TaskCheckpoint | null = null;
   private releaseWebLock: (() => void) | null = null;
   private lifecycleAttached = false;
+  private activeElapsedMs = 0;
+  private runSegmentStartMs: number | null = null;
 
   constructor(options: TaskEngineOptions) {
     this.taskDb = options.taskDb;
@@ -119,12 +123,33 @@ export class TaskEngine {
     };
   }
 
+  private computeEtaSeconds(next: TaskSnapshot): number | null {
+    if (
+      next.status !== 'running' ||
+      next.total <= 0 ||
+      next.processed < 3 ||
+      next.processed >= next.total
+    ) {
+      return null;
+    }
+    const now = Date.now();
+    const elapsedMs =
+      this.activeElapsedMs + (this.runSegmentStartMs !== null ? now - this.runSegmentStartMs : 0);
+    if (elapsedMs < 1500) {
+      return null;
+    }
+    const itemsPerSec = next.processed / (elapsedMs / 1000);
+    if (itemsPerSec <= 0) return null;
+    return Math.max(1, Math.round((next.total - next.processed) / itemsPerSec));
+  }
+
   private emit(patch: Partial<TaskSnapshot>): void {
     const next: TaskSnapshot = { ...this.snapshot, ...patch };
     next.percent =
       next.total > 0
         ? Math.min(100, Math.round((next.processed / next.total) * 100))
         : 0;
+    next.etaSeconds = this.computeEtaSeconds(next);
     this.snapshot = next;
 
     this.updateDocumentTitle();
@@ -224,6 +249,10 @@ export class TaskEngine {
 
   pause(reason: Exclude<PauseReason, null> = 'manual'): void {
     if (this.snapshot.status !== 'running') return;
+    if (this.runSegmentStartMs !== null) {
+      this.activeElapsedMs += Math.max(0, Date.now() - this.runSegmentStartMs);
+      this.runSegmentStartMs = null;
+    }
     this.emit({ status: 'paused', pauseReason: reason });
 
     if (this.latestCheckpoint) {
@@ -239,6 +268,7 @@ export class TaskEngine {
 
   resume(): void {
     if (this.snapshot.status !== 'paused') return;
+    this.runSegmentStartMs = Date.now();
     this.emit({ status: 'running', pauseReason: null });
 
     if (this.latestCheckpoint) {
@@ -255,6 +285,18 @@ export class TaskEngine {
     for (const wake of waiters) {
       wake();
     }
+  }
+
+  /**
+   * Resolves `true` once the paused task resumes, or `false` if aborted/terminated.
+   */
+  async waitUntilResumed(): Promise<boolean> {
+    while (this.snapshot.status === 'paused') {
+      await new Promise<void>((resolve) => {
+        this.resumeWaiters.push(resolve);
+      });
+    }
+    return this.snapshot.status === 'running' && !this.activeController?.signal.aborted;
   }
 
   abort(): void {
@@ -286,6 +328,8 @@ export class TaskEngine {
     const controller = new AbortController();
     this.activeController = controller;
     this.latestCheckpoint = null;
+    this.activeElapsedMs = 0;
+    this.runSegmentStartMs = Date.now();
 
     this.acquireWebLock();
     this.emit({
@@ -395,6 +439,7 @@ export class TaskEngine {
       }
     } finally {
       this.activeController = null;
+      this.runSegmentStartMs = null;
       this.clearWebLock();
     }
 

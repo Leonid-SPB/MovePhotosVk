@@ -22,7 +22,7 @@ export function TaskProgressCard({
   onAbort,
   onDismiss,
 }: TaskProgressCardProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
 
   if (snapshot.status === 'idle') {
     return null;
@@ -32,13 +32,28 @@ export function TaskProgressCard({
   const isPaused = snapshot.status === 'paused';
   const isActive = isRunning || isPaused;
 
+  const formatEta = (seconds: number): string => {
+    const mins = Math.floor(seconds / 60);
+    const secs = seconds % 60;
+    if (language === 'ru') {
+      return mins > 0 ? `~${mins} мин ${secs} с` : `~${secs} с`;
+    }
+    return mins > 0 ? `~${mins}m ${secs}s` : `~${secs}s`;
+  };
+
   const statusText =
     snapshot.status === 'running'
       ? t('taskStatusRunning')
       : snapshot.status === 'paused'
         ? snapshot.pauseReason === 'offline'
           ? t('taskStatusPausedOffline')
-          : t('taskStatusPaused')
+          : snapshot.pauseReason === 'auth'
+            ? t('taskStatusPausedAuth')
+            : snapshot.pauseReason === 'captcha'
+              ? t('taskStatusPausedCaptcha')
+              : snapshot.pauseReason === 'background'
+                ? t('taskStatusPausedBackground')
+                : t('taskStatusPaused')
         : snapshot.status === 'completed'
           ? t('taskStatusCompleted')
           : snapshot.status === 'aborted'
@@ -55,6 +70,9 @@ export function TaskProgressCard({
             </Text>
             <Footnote>
               {snapshot.processed} / {snapshot.total} ({snapshot.percent}%)
+              {isRunning && snapshot.etaSeconds !== null
+                ? ` · ${t('taskEtaLabel')}: ${formatEta(snapshot.etaSeconds)}`
+                : ''}
               {snapshot.failedCount > 0
                 ? ` · ${t('taskErrorsLabel')}: ${snapshot.failedCount}`
                 : ''}

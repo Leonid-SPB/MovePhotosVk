@@ -443,4 +443,73 @@ describe('App Phase 4 & 5 workspace', () => {
     // Photos remain untouched (still 4 in Archive)
     expect(useWorkspaceStore.getState().totalPhotosCount).toBe(4);
   });
+
+  it('dismisses the Saved (-15) warning banner for the current session without persisting to storage', async () => {
+    const bridge = createMockVkBridge(100001);
+    const { unmount } = render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    await selectCustomOption('Откуда', /Сохранённые фотографии/);
+    expect(await screen.findByText(/Служебный альбом/)).toBeInTheDocument();
+
+    // Dismiss banner via close button
+    fireEvent.click(screen.getByRole('button', { name: 'Закрыть' }));
+    await waitFor(() => {
+      expect(screen.queryByText(/Служебный альбом/)).not.toBeInTheDocument();
+    });
+
+    // Switching away and back to Saved within the same session keeps it dismissed
+    await selectCustomOption('Откуда', /Archive/);
+    await selectCustomOption('Откуда', /Сохранённые фотографии/);
+    expect(screen.queryByText(/Служебный альбом/)).not.toBeInTheDocument();
+
+    // Fresh app restart (remount) shows the warning banner again
+    unmount();
+    useWorkspaceStore.getState().resetStore();
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+    await selectCustomOption('Откуда', /Сохранённые фотографии/);
+    expect(await screen.findByText(/Служебный альбом/)).toBeInTheDocument();
+  });
+
+  it('shows a confirmation alert before reordering when client-side filters are active', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    await selectCustomOption('Откуда', /Archive/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(5);
+    });
+    await selectCustomOption('Куда', /Archive/);
+
+    // Apply both Reverse Order and a Min Likes filter
+    fireEvent.click(screen.getByRole('button', { name: 'Фильтр и сортировка' }));
+    fireEvent.click(await screen.findByLabelText('Обратный порядок'));
+    fireEvent.change(screen.getByLabelText('Минимум лайков'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Применить' }));
+
+    // Wait for filter & sort to finish loading and filtering (5 -> 4 photos with likes >= 1)
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole('checkbox').length).toBe(4);
+        expect(useWorkspaceStore.getState().reverseOrder).toBe(true);
+        expect(useWorkspaceStore.getState().loadingPhotos).toBe(false);
+      },
+      { timeout: 4000 },
+    );
+
+    // Click Reorder -> should show confirmation alert explaining it reorders the entire album
+    fireEvent.click(await screen.findByRole('button', { name: 'Переупорядочить' }));
+    expect(await screen.findByText('Переупорядочить весь альбом?')).toBeInTheDocument();
+
+    // Confirm alert -> reorder executes and resets order
+    const reorderBtns = screen.getAllByRole('button', { name: 'Переупорядочить' });
+    fireEvent.click(reorderBtns[reorderBtns.length - 1]!);
+
+    await waitFor(
+      () => {
+        expect(useWorkspaceStore.getState().reverseOrder).toBe(false);
+        expect(screen.queryByText('Переупорядочить весь альбом?')).not.toBeInTheDocument();
+      },
+      { timeout: 6000 },
+    );
+  }, 15000);
 });

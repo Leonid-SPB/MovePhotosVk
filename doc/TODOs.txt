@@ -1,19 +1,11 @@
-# New features:
-- select multiple photos using shift+click
-- progress bar label?
-
-# Bugs:
-- hide tagged photos album
-- mobile version user interface
-
-# Etc:
-- update help wiki page
-- publishing: app name, icon, description (short + full), screenshots, etc.
+# publishing:
+- icons, logos, description (short + full), screenshots, covers, etc.
 - style tuning: better loadding gif, fonts, etc...
-- update LICENSE.txt; acknowledge all the used components in docs
 - video "how to use"
-- remove legacy code and unused assets
+- static page redirect from old app to new one
 
-# No go:
-- arrow bg image for album select form
-- donate button (disable ads)
+# user documentation:
+- overview and highilted features;
+- describe typical use-cases/how-tos;
+- troubleshooting and faqs;
+- less technical wording, more functional; e.g. dont mention IndexDb 

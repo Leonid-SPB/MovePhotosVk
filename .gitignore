@@ -1,7 +1,6 @@
 /doc/etc/
 /build/
 /lib/
-/scripts/
 /node_modules/
 
 *.log

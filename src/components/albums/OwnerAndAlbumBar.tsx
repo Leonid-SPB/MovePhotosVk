@@ -31,6 +31,8 @@ interface OwnerAndAlbumBarProps {
   srcPhotosCount: number;
   dstAlbumCount: number;
   disabled: boolean;
+  savedWarningDismissed?: boolean;
+  onDismissSavedWarning?: () => void;
   onOwnerChange: (ownerId: number) => void;
   onSrcAlbumChange: (album: SourceAlbumSelection) => void;
   onDstAlbumChange: (album: DestAlbumSelection) => void;
@@ -48,6 +50,8 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
   srcPhotosCount,
   dstAlbumCount,
   disabled,
+  savedWarningDismissed = false,
+  onDismissSavedWarning,
   onOwnerChange,
   onSrcAlbumChange,
   onDstAlbumChange,
@@ -214,11 +218,14 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
         </div>
       </Div>
 
-      {srcAlbum === SERVICE_ALBUM_IDS.SAVED && (
+      {srcAlbum === SERVICE_ALBUM_IDS.SAVED && !savedWarningDismissed && (
         <Div>
           <Banner
             title={t('savedAlbumWarnTitle')}
             subtitle={t('savedAlbumWarnDesc')}
+            after="dismiss"
+            dismissLabel={t('close')}
+            onDismiss={onDismissSavedWarning}
           />
         </Div>
       )}

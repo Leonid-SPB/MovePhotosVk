@@ -1,10 +1,6 @@
 import { APP_CONFIG } from '../config/constants';
 import type { FilterCriteria, SortRule, VkPhoto } from './types';
 
-const NO_PREVIEW_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 240 180"><rect width="240" height="180" fill="#e8eaee"/><rect x="88" y="58" width="64" height="48" rx="8" fill="none" stroke="#818c99" stroke-width="4"/><circle cx="106" cy="74" r="5" fill="#818c99"/><path d="M92 99l17-16 12 11 13-14 14 19" fill="none" stroke="#818c99" stroke-width="4" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
-
-export const NO_PREVIEW_SVG_DATA_URL = `data:image/svg+xml,${encodeURIComponent(NO_PREVIEW_SVG)}`;
-
 const THUMBNAIL_SIZE_ORDER = ['p', 'q', 'o', 'm', 'r', 'x', 's', 'y', 'z', 'w'];
 const FULL_SIZE_ORDER = ['w', 'z', 'y', 'x', 'r', 'q', 'p', 'o', 'm', 's'];
 

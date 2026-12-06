@@ -136,4 +136,39 @@ describe('TaskEngine', () => {
     expect(finalSnap.status).toBe('completed');
     engine.detachLifecycleHooks();
   });
+
+  it('supports waitUntilResumed() for pause/resume gates (e.g., captcha) and reports ETA', async () => {
+    const db = createMemoryTaskDb(10);
+    const engine = new TaskEngine({ taskDb: db });
+
+    let readyToPause!: () => void;
+    const pausedGate = new Promise<void>((r) => {
+      readyToPause = r;
+    });
+    let resumedResult = false;
+
+    const taskPromise = engine.runTask({
+      type: 'move_selected',
+      ownerId: 100001,
+      label: 'Moving',
+      total: 10,
+      run: async (ctx) => {
+        ctx.reportProgress({ processed: 5, total: 10 });
+        readyToPause();
+        await new Promise((r) => setTimeout(r, 10));
+        resumedResult = await engine.waitUntilResumed();
+        ctx.reportProgress({ processed: 10, total: 10 });
+      },
+    });
+
+    await pausedGate;
+    engine.pause('captcha');
+    expect(engine.getSnapshot().pauseReason).toBe('captcha');
+    expect(engine.getSnapshot().etaSeconds).toBeNull();
+
+    engine.resume();
+    const finalSnap = await taskPromise;
+    expect(resumedResult).toBe(true);
+    expect(finalSnap.status).toBe('completed');
+  });
 });

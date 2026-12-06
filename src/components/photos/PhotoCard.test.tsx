@@ -70,4 +70,41 @@ describe('PhotoCard preview fallback', () => {
     expect(screen.getByText('Image unavailable')).toBeInTheDocument();
     expect(screen.getByText('#4242')).toBeInTheDocument();
   });
+
+  it('triggers range selection on touch long-press and cancels long-press on scroll movement', () => {
+    vi.useFakeTimers();
+    const onToggleSelect = vi.fn();
+    const photo = makePhoto([]);
+
+    render(
+      <I18nProvider initialLanguage="en">
+        <PhotoCard
+          photo={photo}
+          index={3}
+          selected={false}
+          locked={false}
+          onToggleSelect={onToggleSelect}
+        />
+      </I18nProvider>,
+    );
+
+    const card = screen.getByRole('checkbox');
+
+    // Moving >10px cancels long-press (preserves vertical scroll)
+    fireEvent.touchStart(card, { touches: [{ clientX: 50, clientY: 50 }] });
+    fireEvent.touchMove(card, { touches: [{ clientX: 50, clientY: 80 }] });
+    vi.advanceTimersByTime(500);
+    expect(onToggleSelect).not.toHaveBeenCalled();
+
+    // Holding stationary for 450ms triggers range selection (shiftKey = true)
+    fireEvent.touchStart(card, { touches: [{ clientX: 50, clientY: 50 }] });
+    vi.advanceTimersByTime(460);
+    fireEvent.touchEnd(card);
+    // Synthetic click immediately following long-press is suppressed
+    fireEvent.click(card);
+    expect(onToggleSelect).toHaveBeenCalledTimes(1);
+    expect(onToggleSelect).toHaveBeenCalledWith(4242, 3, true);
+
+    vi.useRealTimers();
+  });
 });

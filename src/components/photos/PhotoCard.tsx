@@ -1,8 +1,11 @@
-import { memo, useMemo, useState } from 'react';
+import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon16SearchOutline, Icon28PictureOutline } from '@vkontakte/icons';
 import { getThumbnailCandidateUrls } from '../../domain/photos';
 import type { VkPhoto } from '../../domain/types';
 import { useI18n } from '../../i18n';
+
+const LONG_PRESS_MS = 450;
+const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
 
 interface PhotoCardProps {
   photo: VkPhoto;
@@ -26,11 +29,30 @@ export const PhotoCard = memo(function PhotoCard({
   const { t } = useI18n();
   const [prevPhotoId, setPrevPhotoId] = useState(photo.id);
   const [candidateIdx, setCandidateIdx] = useState(0);
+  const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const touchStartRef = useRef<{ x: number; y: number } | null>(null);
+  const longPressTriggeredRef = useRef(false);
 
   if (photo.id !== prevPhotoId) {
     setPrevPhotoId(photo.id);
     setCandidateIdx(0);
   }
+
+  useEffect(() => {
+    return () => {
+      if (longPressTimerRef.current) {
+        clearTimeout(longPressTimerRef.current);
+      }
+    };
+  }, []);
+
+  const clearLongPress = () => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+    touchStartRef.current = null;
+  };
 
   const candidateUrls = useMemo(() => getThumbnailCandidateUrls(photo), [photo]);
   const currentSrc = candidateUrls[candidateIdx];
@@ -54,7 +76,37 @@ export const PhotoCard = memo(function PhotoCard({
       ]
         .filter(Boolean)
         .join(' ')}
+      onTouchStart={(e) => {
+        if (locked || e.touches.length !== 1) return;
+        const touch = e.touches[0];
+        if (!touch) return;
+        longPressTriggeredRef.current = false;
+        touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+        clearLongPress();
+        touchStartRef.current = { x: touch.clientX, y: touch.clientY };
+        longPressTimerRef.current = setTimeout(() => {
+          longPressTimerRef.current = null;
+          longPressTriggeredRef.current = true;
+          onToggleSelect(photo.id, index, true);
+        }, LONG_PRESS_MS);
+      }}
+      onTouchMove={(e) => {
+        const start = touchStartRef.current;
+        const touch = e.touches[0];
+        if (!start || !touch) return;
+        const dx = Math.abs(touch.clientX - start.x);
+        const dy = Math.abs(touch.clientY - start.y);
+        if (dx > LONG_PRESS_MOVE_TOLERANCE_PX || dy > LONG_PRESS_MOVE_TOLERANCE_PX) {
+          clearLongPress();
+        }
+      }}
+      onTouchEnd={clearLongPress}
+      onTouchCancel={clearLongPress}
       onClick={(e) => {
+        if (longPressTriggeredRef.current) {
+          longPressTriggeredRef.current = false;
+          return;
+        }
         if (!locked) {
           onToggleSelect(photo.id, index, e.shiftKey);
         }

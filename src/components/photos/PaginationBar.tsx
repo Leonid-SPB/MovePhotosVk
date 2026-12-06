@@ -108,9 +108,10 @@ export function PaginationBar({
         aria-label={t('pagePrev')}
         title={t('tooltipPagePrev')}
         disabled={disabled || !hasPages || displayedPage <= 0}
-        onMouseDown={() => startHold(-1)}
-        onMouseUp={stopHoldAndCommit}
-        onMouseLeave={() => {
+        onPointerDown={() => startHold(-1)}
+        onPointerUp={stopHoldAndCommit}
+        onPointerCancel={stopHoldAndCommit}
+        onPointerLeave={() => {
           if (holdTimerRef.current) stopHoldAndCommit();
         }}
         onClick={() => {
@@ -149,9 +150,10 @@ export function PaginationBar({
         aria-label={t('pageNext')}
         title={t('tooltipPageNext')}
         disabled={disabled || !hasPages || displayedPage >= pagesCount - 1}
-        onMouseDown={() => startHold(1)}
-        onMouseUp={stopHoldAndCommit}
-        onMouseLeave={() => {
+        onPointerDown={() => startHold(1)}
+        onPointerUp={stopHoldAndCommit}
+        onPointerCancel={stopHoldAndCommit}
+        onPointerLeave={() => {
           if (holdTimerRef.current) stopHoldAndCommit();
         }}
         onClick={() => {

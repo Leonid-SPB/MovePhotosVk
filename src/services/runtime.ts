@@ -30,14 +30,6 @@ export function createAppRuntime(options: CreateAppRuntimeOptions): AppRuntime {
   const worker = new BackgroundWorkerClient();
   const timer = worker.createTimerAdapter();
   const rateLimiter = new RateLimiter({ timer });
-  const apiClient = new ReliableVkApiClient({
-    bridge: options.bridge,
-    accessToken: options.accessToken,
-    rateLimiter,
-    timer,
-    onAuthRequired: options.onAuthRequired,
-  });
-  const endpoints = new VkApiEndpoints(apiClient);
   const preferencesStore = new PreferencesStore(options.bridge);
   const taskDb = createTaskDb();
   const taskEngine = new TaskEngine({
@@ -45,6 +37,34 @@ export function createAppRuntime(options: CreateAppRuntimeOptions): AppRuntime {
     isMobileWebView: options.isMobileWebView,
   });
   taskEngine.attachLifecycleHooks();
+
+  const apiClient = new ReliableVkApiClient({
+    bridge: options.bridge,
+    accessToken: options.accessToken,
+    rateLimiter,
+    timer,
+    onAuthRequired: options.onAuthRequired
+      ? async () => {
+          const wasRunning = taskEngine.getSnapshot().status === 'running';
+          if (wasRunning) {
+            taskEngine.pause('auth');
+          }
+          const newToken = await options.onAuthRequired!();
+          if (newToken && wasRunning && taskEngine.getSnapshot().pauseReason === 'auth') {
+            taskEngine.resume();
+          }
+          return newToken;
+        }
+      : undefined,
+    onCaptchaRequired: () => {
+      if (taskEngine.getSnapshot().status === 'running') {
+        taskEngine.pause('captcha');
+        return taskEngine.waitUntilResumed();
+      }
+      return undefined;
+    },
+  });
+  const endpoints = new VkApiEndpoints(apiClient);
 
   return {
     bridge: options.bridge,

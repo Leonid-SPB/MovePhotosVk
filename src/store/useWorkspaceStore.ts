@@ -85,6 +85,7 @@ interface WorkspaceState {
 
   goToPage: (runtime: AppRuntime, pageIndex: number) => Promise<void>;
   refreshCurrentPage: (runtime: AppRuntime) => Promise<void>;
+  cancelPhotoLoad: () => void;
   markPageDirty: () => void;
   removeMovedPhotos: (movedIds: number[], dstAlbumId: number) => void;
   prepareReorderLists: (
@@ -608,6 +609,15 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     markPageDirty() {
       set({ dirtyPage: true });
+    },
+
+    cancelPhotoLoad() {
+      activePhotoLoadController?.abort();
+      activePhotoLoadController = null;
+      set({
+        loadingPhotos: false,
+        loadingProgress: null,
+      });
     },
 
     removeMovedPhotos(movedIds, dstAlbumId) {

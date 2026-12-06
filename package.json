@@ -13,8 +13,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "predeploy": "npm run build",
-    "deploy": "vk-miniapps-deploy",
-    "build:legacy": "scripts/build.sh"
+    "deploy": "vk-miniapps-deploy"
   },
   "dependencies": {
     "@vkontakte/icons": "^3.82.0",

@@ -26,7 +26,11 @@ export interface ReliableVkApiClientOptions {
   rateLimitBackoffBaseMs?: number;
   randomFn?: () => number;
   onAuthRequired?: () => Promise<string | null>;
-  onCaptchaRequired?: (error: VkApiError) => void;
+  /**
+   * Optional captcha hook. If it returns a Promise resolving to `true` (e.g., after
+   * the user resolves captcha and resumes a paused task), the request is retried once.
+   */
+  onCaptchaRequired?: (error: VkApiError) => void | Promise<boolean>;
 }
 
 export interface ApiCallOptions<T> {
@@ -60,7 +64,7 @@ export class ReliableVkApiClient {
   private readonly rateLimitBackoffBaseMs: number;
   private readonly randomFn: () => number;
   private readonly onAuthRequired?: () => Promise<string | null>;
-  private readonly onCaptchaRequired?: (error: VkApiError) => void;
+  private readonly onCaptchaRequired?: (error: VkApiError) => void | Promise<boolean>;
 
   private authRefreshPromise: Promise<string | null> | null = null;
 
@@ -192,7 +196,22 @@ export class ReliableVkApiClient {
         cleanupTimers();
 
         if (err.kind === 'captcha') {
-          this.onCaptchaRequired?.(err);
+          const captchaResult = this.onCaptchaRequired?.(err);
+          if (captchaResult && typeof (captchaResult as Promise<boolean>).then === 'function') {
+            (captchaResult as Promise<boolean>)
+              .then((shouldRetry) => {
+                if (settled || attemptId !== activeAttemptId) return;
+                if (shouldRetry) {
+                  dispatchAttempt();
+                } else {
+                  finishReject(err);
+                }
+              })
+              .catch(() => {
+                finishReject(err);
+              });
+            return;
+          }
           finishReject(err);
           return;
         }

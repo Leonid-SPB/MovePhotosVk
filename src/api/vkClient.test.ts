@@ -198,4 +198,44 @@ describe('ReliableVkApiClient', () => {
 
     expect(callSpy).toHaveBeenCalledTimes(1);
   });
+
+  it('pauses and retries on VK error 14 (captcha) when onCaptchaRequired resolves true', async () => {
+    let calls = 0;
+    const base = createMockVkBridge(100001);
+    const bridge: VkBridgeAdapter = {
+      ...base,
+      callApiMethod: vi.fn(() => {
+        calls++;
+        if (calls === 1) {
+          return Promise.reject({
+            error_data: {
+              error_code: 14,
+              error_msg: 'Captcha needed',
+              captcha_sid: 'cap123',
+            },
+          });
+        }
+        return Promise.resolve({ value: 'after-captcha' });
+      }),
+    };
+
+    const onCaptchaRequired = vi.fn().mockResolvedValue(true);
+    const client = new ReliableVkApiClient({
+      bridge,
+      accessToken: 'tok',
+      rateLimiter: new RateLimiter({ maxCallsPerWindow: 10, windowMs: 1000, minSpacingMs: 10 }),
+      onCaptchaRequired,
+    });
+
+    const promise = client.call(
+      'execute',
+      { code: 'return 1;' },
+      { validator: (raw) => validateWithSchema(SimpleSchema, raw) },
+    );
+
+    await vi.advanceTimersByTimeAsync(500);
+    await expect(promise).resolves.toEqual({ value: 'after-captcha' });
+    expect(onCaptchaRequired).toHaveBeenCalledTimes(1);
+    expect(calls).toBe(2);
+  });
 });

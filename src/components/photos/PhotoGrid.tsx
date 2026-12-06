@@ -1,5 +1,5 @@
 import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
-import { Div, Placeholder, Spinner, Text } from '@vkontakte/vkui';
+import { Button, Div, Placeholder, Spinner, Text } from '@vkontakte/vkui';
 import { Icon28PictureOutline } from '@vkontakte/icons';
 import { groupPhotosByDay } from '../../domain/photos';
 import type { SortRule, VkPhoto } from '../../domain/types';
@@ -15,6 +15,7 @@ interface PhotoGridProps {
   hasSourceAlbum: boolean;
   loading: boolean;
   loadingProgress: LoadingProgress | null;
+  onCancelLoad?: () => void;
   onToggleSelect: (photoId: number, index: number, shiftKey: boolean) => void;
   onZoom?: (photo: VkPhoto, index: number) => void;
   onVisibleIdsChange?: (visibleIds: number[]) => void;
@@ -28,6 +29,7 @@ export const PhotoGrid = memo(function PhotoGrid({
   hasSourceAlbum,
   loading,
   loadingProgress,
+  onCancelLoad,
   onToggleSelect,
   onZoom,
   onVisibleIdsChange,
@@ -102,6 +104,16 @@ export const PhotoGrid = memo(function PhotoGrid({
               ? ` (${loadingProgress.loaded} / ${loadingProgress.total})`
               : ''}
           </Text>
+          {onCancelLoad && (
+            <Button
+              size="s"
+              mode="secondary"
+              style={{ marginTop: 12 }}
+              onClick={onCancelLoad}
+            >
+              {t('cancel')}
+            </Button>
+          )}
         </Div>
       </div>
     );
