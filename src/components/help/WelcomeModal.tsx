@@ -44,7 +44,7 @@ export function WelcomeModal({
             </PanelHeaderButton>
           }
         >
-          {t('welcomeTitle')}
+          <span className="mp-modal-title">{t('welcomeTitle')}</span>
         </ModalPageHeader>
       }
     >

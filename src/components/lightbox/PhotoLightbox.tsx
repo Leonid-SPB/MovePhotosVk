@@ -209,6 +209,7 @@ export function PhotoLightbox({
               {isSelected ? `✓ ${t('lightboxSelected')}` : t('lightboxSelect')}
             </button>
           ) : null,
+          'zoom',
           'slideshow',
           'close',
         ],

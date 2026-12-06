@@ -64,7 +64,9 @@ describe('App Phase 4 & 5 workspace', () => {
 
     // Open Undo History modal and undo the 4-photo batch move
     fireEvent.click(screen.getByRole('button', { name: 'История / Отмена' }));
-    const undoBtn = await screen.findByRole('button', { name: 'Отменить' });
+    const undoBtn = await screen.findByRole('button', { name: 'Отменить перенос' });
+    expect(undoBtn).toHaveAttribute('title', expect.stringContaining('Archive → Travel 2025'));
+    expect(screen.getByRole('button', { name: 'Очистить историю' })).toBeInTheDocument();
     fireEvent.click(undoBtn);
 
     await waitFor(
@@ -91,6 +93,16 @@ describe('App Phase 4 & 5 workspace', () => {
 
     const origLinks = await screen.findAllByText('Оригинал фото');
     expect(origLinks.length).toBeGreaterThan(0);
+
+    // Select button should be the first control in the lightbox toolbar (before zoom/slideshow/close)
+    const selectLightboxBtn = screen.getByRole('button', { name: 'Выбрать' });
+    const zoomInLightboxBtn = screen.getByRole('button', { name: 'Увеличить' });
+    expect(
+      Boolean(
+        selectLightboxBtn.compareDocumentPosition(zoomInLightboxBtn) &
+          Node.DOCUMENT_POSITION_FOLLOWING,
+      ),
+    ).toBe(true);
 
     // Press Space inside Lightbox to toggle selection of photo 0
     fireEvent.keyDown(window, { key: ' ', code: 'Space' });
@@ -317,7 +329,8 @@ describe('App Phase 4 & 5 workspace', () => {
 
     // Undo the reorder via Undo History modal and verify original order is restored
     fireEvent.click(screen.getByRole('button', { name: 'История / Отмена' }));
-    const undoBtn = await screen.findByRole('button', { name: 'Отменить' });
+    const undoBtn = await screen.findByRole('button', { name: 'Отменить порядок' });
+    expect(undoBtn).toHaveAttribute('title', expect.stringContaining('Archive'));
     fireEvent.click(undoBtn);
 
     await waitFor(
@@ -397,5 +410,37 @@ describe('App Phase 4 & 5 workspace', () => {
         'Не удалось загрузить превью. Вы можете открыть оригинал фотографии ВКонтакте.',
       ),
     ).toBeInTheDocument();
+  });
+
+  it('clears undo history via the Clear History button without modifying photos', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    await selectCustomOption('Откуда', /Archive/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(5);
+    });
+    await selectCustomOption('Куда', /Travel 2025/);
+
+    // Move 1 photo so an Undo entry exists
+    fireEvent.click(screen.getAllByRole('checkbox')[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Переместить' }));
+
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(4);
+    });
+
+    // Open Undo History modal, verify bold caption and clear history
+    fireEvent.click(screen.getByRole('button', { name: 'История / Отмена' }));
+    const modalHeading = await screen.findByText('История операций (Отмена)');
+    expect(modalHeading).toHaveClass('mp-modal-title');
+
+    const clearHistoryBtn = await screen.findByRole('button', { name: 'Очистить историю' });
+    expect(clearHistoryBtn).toHaveAttribute('title');
+    fireEvent.click(clearHistoryBtn);
+
+    expect(await screen.findByText('История пуста')).toBeInTheDocument();
+    // Photos remain untouched (still 4 in Archive)
+    expect(useWorkspaceStore.getState().totalPhotosCount).toBe(4);
   });
 });

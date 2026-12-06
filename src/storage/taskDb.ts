@@ -29,7 +29,7 @@ export interface TaskDb {
   pushUndoRecord(record: UndoRecord): Promise<UndoRecord[]>;
   listUndoRecords(ownerId?: number): Promise<UndoRecord[]>;
   deleteUndoRecord(id: string): Promise<void>;
-  clearUndoRecords(): Promise<void>;
+  clearUndoRecords(ownerId?: number): Promise<void>;
 }
 
 export function createMemoryTaskDb(
@@ -88,8 +88,16 @@ export function createMemoryTaskDb(
       undoRecords.delete(id);
     },
 
-    async clearUndoRecords(): Promise<void> {
-      undoRecords.clear();
+    async clearUndoRecords(ownerId?: number): Promise<void> {
+      if (ownerId === undefined) {
+        undoRecords.clear();
+        return;
+      }
+      for (const [id, rec] of undoRecords.entries()) {
+        if (rec.ownerId === ownerId) {
+          undoRecords.delete(id);
+        }
+      }
     },
   };
 }
@@ -174,9 +182,20 @@ export function createIndexedDbTaskDb(
       await db.delete('undoHistory', id);
     },
 
-    async clearUndoRecords(): Promise<void> {
+    async clearUndoRecords(ownerId?: number): Promise<void> {
       const db = await getDb();
-      await db.clear('undoHistory');
+      if (ownerId === undefined) {
+        await db.clear('undoHistory');
+        return;
+      }
+      const tx = db.transaction('undoHistory', 'readwrite');
+      const all = await tx.store.getAll();
+      for (const rec of all) {
+        if (rec.ownerId === ownerId) {
+          await tx.store.delete(rec.id);
+        }
+      }
+      await tx.done;
     },
   };
 }
@@ -208,6 +227,6 @@ export function createTaskDb(maxUndoEntries: number = APP_CONFIG.UNDO_HISTORY_LI
     pushUndoRecord: (rec) => withFallback((db) => db.pushUndoRecord(rec)),
     listUndoRecords: (oid) => withFallback((db) => db.listUndoRecords(oid)),
     deleteUndoRecord: (id) => withFallback((db) => db.deleteUndoRecord(id)),
-    clearUndoRecords: () => withFallback((db) => db.clearUndoRecords()),
+    clearUndoRecords: (oid) => withFallback((db) => db.clearUndoRecords(oid)),
   };
 }

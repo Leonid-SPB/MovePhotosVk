@@ -67,7 +67,7 @@ export function CreateAlbumModal({ id, onClose, onSubmit }: CreateAlbumModalProp
             </PanelHeaderButton>
           }
         >
-          {t('createAlbumTitle')}
+          <span className="mp-modal-title">{t('createAlbumTitle')}</span>
         </ModalPageHeader>
       }
     >

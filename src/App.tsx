@@ -686,6 +686,12 @@ function AppContent({
     [runtime, isTaskBusy, store, t, refreshTaskStorage],
   );
 
+  const handleClearUndoHistory = useCallback(async () => {
+    if (!runtime || isTaskBusy) return;
+    await runtime.taskDb.clearUndoRecords(store.ownerId);
+    await refreshTaskStorage();
+  }, [runtime, isTaskBusy, store.ownerId, refreshTaskStorage]);
+
   const handleDiscardCheckpoint = useCallback(
     async (checkpointId: string) => {
       if (!runtime) return;
@@ -806,6 +812,7 @@ function AppContent({
         busy={isTaskBusy}
         onClose={() => setActiveModal(null)}
         onUndo={(record) => void handleUndoRecord(record)}
+        onClearHistory={() => void handleClearUndoHistory()}
       />
       <WelcomeModal
         id={WELCOME_MODAL_ID}
@@ -1147,7 +1154,7 @@ function AppContent({
 
                 <div className="mp-sticky-bottom-spacer" />
 
-                <FixedLayout vertical="bottom" filled>
+                <FixedLayout vertical="bottom" className="mp-fixed-action-layout">
                   <div className="mp-sticky-action-bar">
                     <Text weight="2" title={t('tooltipSelectedCounter')}>
                       {t('selectedCounter')}:{' '}

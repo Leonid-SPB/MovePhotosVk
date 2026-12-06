@@ -133,7 +133,7 @@ export function FilterSortModal({
             </PanelHeaderButton>
           }
         >
-          {t('filterSortTitle')}
+          <span className="mp-modal-title">{t('filterSortTitle')}</span>
         </ModalPageHeader>
       }
     >
