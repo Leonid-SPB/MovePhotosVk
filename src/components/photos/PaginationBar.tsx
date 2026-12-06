@@ -105,6 +105,7 @@ export function PaginationBar({
     <div className="mp-toolbar-group" aria-label={t('pageLabel')}>
       <Text weight="2">{t('pageLabel')}:</Text>
       <IconButton
+        className="mp-page-nav-btn"
         aria-label={t('pagePrev')}
         title={t('tooltipPagePrev')}
         disabled={disabled || !hasPages || displayedPage <= 0}
@@ -147,6 +148,7 @@ export function PaginationBar({
       </div>
 
       <IconButton
+        className="mp-page-nav-btn"
         aria-label={t('pageNext')}
         title={t('tooltipPageNext')}
         disabled={disabled || !hasPages || displayedPage >= pagesCount - 1}

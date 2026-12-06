@@ -37,6 +37,7 @@ export function HelpModal({ id, onClose, onOpenLink }: HelpModalProps) {
   return (
     <ModalPage
       id={id}
+      dynamicContentHeight
       hideCloseButton
       onClose={onClose}
       header={

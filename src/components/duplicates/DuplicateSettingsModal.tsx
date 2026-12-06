@@ -151,6 +151,7 @@ export function DuplicateSettingsModal({
   return (
     <ModalPage
       id={id}
+      dynamicContentHeight
       hideCloseButton
       onClose={onClose}
       header={

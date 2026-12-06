@@ -38,7 +38,7 @@ export function SelectionToolbar({
   const filterBadgeCount = activeFiltersCount + (hasCustomSort ? 1 : 0);
 
   return (
-    <div className="mp-toolbar-row">
+    <div className="mp-toolbar-row mp-selection-toolbar">
       <div className="mp-toolbar-group">
         <Button
           size="s"
@@ -93,10 +93,11 @@ export function SelectionToolbar({
               ? `${selectedCount} / ${totalAlbumCount}`
               : `${selectedCount} / ${pageTotal}`}
         </Text>
+
+        <Footnote className="mp-desktop-only-hint">{t('shiftClickHint')}</Footnote>
       </div>
 
-      <div className="mp-toolbar-group">
-        <Footnote style={{ opacity: 0.7 }}>{t('shiftClickHint')}</Footnote>
+      <div className="mp-toolbar-group mp-selection-toolbar-right">
         <Button
           size="s"
           mode={filterBadgeCount > 0 ? 'primary' : 'secondary'}

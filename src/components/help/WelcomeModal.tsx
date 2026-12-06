@@ -34,6 +34,7 @@ export function WelcomeModal({
   return (
     <ModalPage
       id={id}
+      dynamicContentHeight
       hideCloseButton
       onClose={onClose}
       header={

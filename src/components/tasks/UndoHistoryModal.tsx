@@ -44,6 +44,7 @@ export function UndoHistoryModal({
   return (
     <ModalPage
       id={id}
+      dynamicContentHeight
       hideCloseButton
       onClose={onClose}
       header={

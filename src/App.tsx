@@ -26,6 +26,7 @@ import {
 } from '@vkontakte/vkui';
 import type { PlatformType } from '@vkontakte/vkui';
 import {
+  Icon16Cancel,
   Icon20ArrowUpOutline,
   Icon20CopyOutline,
   Icon20LikeOutline,
@@ -115,6 +116,24 @@ interface AuthState {
   hasGroupsScope: boolean;
 }
 
+const MOBILE_RANGE_HINT_STORAGE_KEY = 'movephotos_vk_mobile_range_hint_dismissed_v1';
+
+function readMobileRangeHintDismissed(): boolean {
+  try {
+    return localStorage.getItem(MOBILE_RANGE_HINT_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function writeMobileRangeHintDismissed(): void {
+  try {
+    localStorage.setItem(MOBILE_RANGE_HINT_STORAGE_KEY, '1');
+  } catch {
+    // Ignore restricted storage
+  }
+}
+
 const IDLE_TASK_SNAPSHOT: TaskSnapshot = {
   id: null,
   type: null,
@@ -188,6 +207,9 @@ function AppContent({
   const [welcomeShownThisSession, setWelcomeShownThisSession] = useState(false);
   const [bookmarkReminderHidden, setBookmarkReminderHidden] = useState(false);
   const [savedWarningDismissed, setSavedWarningDismissed] = useState(false);
+  const [mobileRangeHintDismissed, setMobileRangeHintDismissed] = useState<boolean>(() =>
+    readMobileRangeHintDismissed(),
+  );
   const [confirmAlert, setConfirmAlert] = useState<{
     title: string;
     description: string;
@@ -345,6 +367,11 @@ function AppContent({
       window.removeEventListener('scroll', updateFromScroll);
     };
   }, [bootPhase]);
+
+  const handleDismissMobileRangeHint = useCallback(() => {
+    setMobileRangeHintDismissed(true);
+    writeMobileRangeHintDismissed();
+  }, []);
 
   const handleScrollToTop = useCallback(() => {
     const el = albumBarRef.current;
@@ -1107,7 +1134,7 @@ function AppContent({
                   />
                 )}
 
-                <div ref={albumBarRef}>
+                <div ref={albumBarRef} className="mp-shrink-0">
                   <OwnerAndAlbumBar
                     userId={store.userId}
                     ownerId={store.ownerId}
@@ -1162,9 +1189,9 @@ function AppContent({
                   </Group>
                 )}
 
-                <Group className="mp-gallery-group">
+                <Group className="mp-gallery-group" separator="hide">
                   <div className="mp-sticky-controls">
-                    <Div>
+                    <Div className="mp-sticky-row-pad">
                       <div className="mp-toolbar-row">
                         <PaginationBar
                           currentPage={store.currentPage}
@@ -1191,7 +1218,7 @@ function AppContent({
                     </Div>
 
                     <Separator />
-                    <Div>
+                    <Div className="mp-sticky-row-pad">
                       <SelectionToolbar
                         pageTotal={store.pagePhotos.length}
                         totalAlbumCount={store.totalPhotosCount}
@@ -1208,6 +1235,23 @@ function AppContent({
                         onOpenFilterSort={() => setActiveModal(FILTER_SORT_MODAL_ID)}
                       />
                     </Div>
+
+                    {!mobileRangeHintDismissed && !isDuplicatesView && (
+                      <div className="mp-mobile-range-hint" role="note">
+                        <Footnote className="mp-mobile-range-hint-text">
+                          {t('mobileRangeHint')}
+                        </Footnote>
+                        <button
+                          type="button"
+                          className="mp-mobile-range-hint-close"
+                          aria-label={t('dismissRangeHint')}
+                          title={t('dismissRangeHint')}
+                          onClick={handleDismissMobileRangeHint}
+                        >
+                          <Icon16Cancel />
+                        </button>
+                      </div>
+                    )}
                   </div>
 
                   <div className="mp-gallery-body">
@@ -1269,7 +1313,7 @@ function AppContent({
                   onOpenOriginalLink={(url) => bridge.openLink(url)}
                 />
 
-                <Group className="mp-footer-group">
+                <Group className="mp-footer-group" separator="hide">
                   <Div className="mp-footer-card">
                     <div className="mp-footer-actions">
                       <Button

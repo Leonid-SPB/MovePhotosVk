@@ -73,6 +73,8 @@ export const ru = {
   selectedCounter: 'Выбрано',
   allAlbumSelectedLabel: 'весь альбом',
   shiftClickHint: 'Shift+клик выделяет диапазон',
+  mobileRangeHint: 'Удерживайте нажатие на фото, чтобы выделить диапазон',
+  dismissRangeHint: 'Скрыть подсказку',
 
   // Filter & Sort
   filterSortBtn: 'Фильтр и сортировка',

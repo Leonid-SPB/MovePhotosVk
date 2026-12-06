@@ -8,3 +8,21 @@
 
 1. Swap appId so that we update older version 3.8 with the 4.0 developed as separate appId
 app54931713 -> app54291183
+
+
+Few ui adjustments:
+1. In full screen view "select" button looks unnaturally tall, it stands out too much
+In mobile version "select" button touches the top of the image
+2. "Shift+click selects a range" text hint is meant for desktop
+"Filter and sort" button can move to the same pannel as selection (right aligned)
+3. "Add to favorites, share, support" pannel clipped in mobile version when big album is loaded
+In desktop version the text "Move Photos 4.0 · v4.0.0" is partially clipped when big album is loaded
+4. when no album is loaded there is a empty space between photos container and "Add to favorites, share, support" pannel
+Need to increase size of the empty album container, so the grey space gap is gone.
+Make sure it is consistent across platforms.
+5. in mobile version dialogs apper at the bottom of the screen, not centered.
+
+6. add hint for mobile version for range selection using long press as dissmissable pannel below selection pannel,
+once user dismisses, remember this decision in users local storage.
+7. On desktop version need little more horizontal separation between "Shift+click selects a range" and "Filter" button since those are not related
+8. pagination pannel seems to be taller than selection pannel below

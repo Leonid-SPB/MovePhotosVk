@@ -75,6 +75,8 @@ export const en: Record<TranslationKey, string> = {
   selectedCounter: 'Selected',
   allAlbumSelectedLabel: 'entire album',
   shiftClickHint: 'Shift+click selects a range',
+  mobileRangeHint: 'Press and hold a photo to select a range',
+  dismissRangeHint: 'Dismiss hint',
 
   // Filter & Sort
   filterSortBtn: 'Filter & Sort',

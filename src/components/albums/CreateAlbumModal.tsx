@@ -57,6 +57,7 @@ export function CreateAlbumModal({ id, onClose, onSubmit }: CreateAlbumModalProp
   return (
     <ModalPage
       id={id}
+      dynamicContentHeight
       hideCloseButton
       onClose={handleClose}
       header={

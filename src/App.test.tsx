@@ -544,4 +544,31 @@ describe('App Phase 4 & 5 workspace', () => {
     // Reset window.scrollY
     Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
   });
+
+  it('dismisses the mobile long-press range selection hint and remembers it in localStorage', async () => {
+    const bridge = createMockVkBridge(100001);
+    const { unmount } = render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    expect(
+      await screen.findByText('Удерживайте нажатие на фото, чтобы выделить диапазон'),
+    ).toBeInTheDocument();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Скрыть подсказку' }));
+    await waitFor(() => {
+      expect(
+        screen.queryByText('Удерживайте нажатие на фото, чтобы выделить диапазон'),
+      ).not.toBeInTheDocument();
+    });
+
+    expect(localStorage.getItem('movephotos_vk_mobile_range_hint_dismissed_v1')).toBe('1');
+
+    // Remounting app remembers dismissal from localStorage
+    unmount();
+    useWorkspaceStore.getState().resetStore();
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+    await screen.findByLabelText('Откуда');
+    expect(
+      screen.queryByText('Удерживайте нажатие на фото, чтобы выделить диапазон'),
+    ).not.toBeInTheDocument();
+  });
 });
