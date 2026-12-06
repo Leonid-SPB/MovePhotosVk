@@ -5,9 +5,8 @@ import Zoom from 'yet-another-react-lightbox/plugins/zoom';
 import 'yet-another-react-lightbox/styles.css';
 import {
   formatPhotoDate,
-  getFullImageUrl,
+  getFullCandidateUrls,
   getMaxResolution,
-  NO_PREVIEW_SVG_DATA_URL,
 } from '../../domain/photos';
 import type { VkPhoto } from '../../domain/types';
 import { useI18n } from '../../i18n';
@@ -22,6 +21,91 @@ interface PhotoLightboxProps {
   onClose: () => void;
   onToggleSelect: (photoId: number, index: number) => void;
   onOpenOriginalLink: (url: string) => void;
+}
+
+interface LightboxUnavailableCardProps {
+  photo: VkPhoto | null;
+  title: string;
+  description: string;
+  openOriginalLabel: string;
+  onOpenOriginalLink: (url: string) => void;
+}
+
+function LightboxUnavailableCard({
+  photo,
+  title,
+  description,
+  openOriginalLabel,
+  onOpenOriginalLink,
+}: LightboxUnavailableCardProps) {
+  const originalUrl = photo ? `https://vk.ru/photo${photo.owner_id}_${photo.id}` : null;
+
+  return (
+    <div className="mp-lightbox-unavailable" role="img" aria-label={title}>
+      <svg
+        className="mp-lightbox-unavailable-art"
+        viewBox="0 0 120 96"
+        width="120"
+        height="96"
+        aria-hidden="true"
+      >
+        <defs>
+          <linearGradient id="mp-unavail-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(122, 156, 214, 0.24)" />
+            <stop offset="100%" stopColor="rgba(64, 80, 112, 0.14)" />
+          </linearGradient>
+          <linearGradient id="mp-unavail-stroke" x1="0%" y1="0%" x2="100%" y2="100%">
+            <stop offset="0%" stopColor="rgba(196, 214, 245, 0.72)" />
+            <stop offset="100%" stopColor="rgba(130, 152, 188, 0.42)" />
+          </linearGradient>
+        </defs>
+        <rect
+          x="10"
+          y="10"
+          width="100"
+          height="76"
+          rx="14"
+          fill="url(#mp-unavail-bg)"
+          stroke="url(#mp-unavail-stroke)"
+          strokeWidth="2.2"
+        />
+        <circle cx="40" cy="34" r="7" fill="rgba(196, 214, 245, 0.42)" />
+        <path
+          d="M22 72 L46 48 L62 63 L76 49 L98 72"
+          fill="none"
+          stroke="rgba(196, 214, 245, 0.45)"
+          strokeWidth="3"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+        <line
+          x1="22"
+          y1="20"
+          x2="98"
+          y2="76"
+          stroke="rgba(235, 118, 118, 0.85)"
+          strokeWidth="3.2"
+          strokeLinecap="round"
+        />
+      </svg>
+
+      <div className="mp-lightbox-unavailable-title">{title}</div>
+      <div className="mp-lightbox-unavailable-desc">{description}</div>
+      {photo && <div className="mp-lightbox-unavailable-id">#{photo.id}</div>}
+      {originalUrl && (
+        <button
+          type="button"
+          className="mp-lightbox-unavailable-btn"
+          onClick={(e) => {
+            e.stopPropagation();
+            onOpenOriginalLink(originalUrl);
+          }}
+        >
+          {openOriginalLabel}
+        </button>
+      )}
+    </div>
+  );
 }
 
 export function PhotoLightbox({
@@ -68,11 +152,13 @@ export function PhotoLightbox({
     () =>
       photos.map((photo, slideIdx) => {
         const res = getMaxResolution(photo);
+        const candidates = getFullCandidateUrls(photo);
         return {
-          src: getFullImageUrl(photo) || NO_PREVIEW_SVG_DATA_URL,
+          src: candidates[0] ?? '',
           alt: photo.text || `Photo #${photo.id}`,
           width: res.width || undefined,
           height: res.height || undefined,
+          unavailable: candidates.length === 0,
           photo,
           slideIdx,
         };
@@ -128,6 +214,30 @@ export function PhotoLightbox({
         ],
       }}
       render={{
+        slide: ({ slide }) => {
+          const typedSlide = slide as (typeof slides)[number];
+          if (!typedSlide.unavailable) {
+            return undefined;
+          }
+          return (
+            <LightboxUnavailableCard
+              photo={typedSlide.photo}
+              title={t('photoPreviewUnavailable')}
+              description={t('lightboxUnavailableDesc')}
+              openOriginalLabel={t('lightboxOpenOriginal')}
+              onOpenOriginalLink={onOpenOriginalLink}
+            />
+          );
+        },
+        iconError: () => (
+          <LightboxUnavailableCard
+            photo={activePhoto}
+            title={t('photoPreviewUnavailable')}
+            description={t('lightboxUnavailableDesc')}
+            openOriginalLabel={t('lightboxOpenOriginal')}
+            onOpenOriginalLink={onOpenOriginalLink}
+          />
+        ),
         slideFooter: ({ slide }) => {
           const typedSlide = slide as (typeof slides)[number];
           const photo = typedSlide.photo;

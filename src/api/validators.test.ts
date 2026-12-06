@@ -64,7 +64,26 @@ describe('VK API Zod validators', () => {
     expect(mismatched.ok).toBe(false);
   });
 
-  it('validates moveAllPhotos counts and detects corrupted inconsistencies', () => {
+  it('validates moveAllPhotos results array and legacy counts and detects inconsistencies', () => {
+    const fromResults = validateMoveAllPhotosResponse({
+      ph_cnt: 3,
+      results: [
+        { id: 1, ok: 1 },
+        { id: 2, ok: false },
+        { id: 3, ok: 1 },
+      ],
+    });
+    expect(fromResults.ok).toBe(true);
+    if (fromResults.ok) {
+      expect(fromResults.data).toEqual({ phCnt: 3, movedIds: [1, 3], errCnt: 1 });
+    }
+
+    const mismatchedResults = validateMoveAllPhotosResponse({
+      ph_cnt: 3,
+      results: [{ id: 1, ok: 1 }],
+    });
+    expect(mismatchedResults.ok).toBe(false);
+
     const valid = validateMoveAllPhotosResponse({ ph_cnt: 3, moved_ids: [1, 2], err_cnt: 1 });
     expect(valid.ok).toBe(true);
 

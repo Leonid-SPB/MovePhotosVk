@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { memo, useMemo } from 'react';
 import { Div, Footnote, Placeholder, Text } from '@vkontakte/vkui';
 import { Icon28CopyOutline } from '@vkontakte/icons';
 import type { DuplicateGroup } from '../../domain/duplicates';
@@ -9,14 +9,18 @@ import { PhotoCard } from '../photos/PhotoCard';
 
 interface DuplicateGroupListProps {
   groups: DuplicateGroup[];
+  groupIndexOffset?: number;
+  photoIndexOffset?: number;
   selectedIds: number[];
   albumTitleMap: Record<number, string>;
   onToggleSelect: (photoId: number, index: number, shiftKey: boolean) => void;
   onZoom: (photo: VkPhoto, flatIndex: number) => void;
 }
 
-export function DuplicateGroupList({
+export const DuplicateGroupList = memo(function DuplicateGroupList({
   groups,
+  groupIndexOffset = 0,
+  photoIndexOffset = 0,
   selectedIds,
   albumTitleMap,
   onToggleSelect,
@@ -27,30 +31,34 @@ export function DuplicateGroupList({
 
   if (groups.length === 0) {
     return (
-      <Placeholder
-        icon={<Icon28CopyOutline width={56} height={56} />}
-        title={t('dupEmptyTitle')}
-      >
-        {t('dupEmptyDesc')}
-      </Placeholder>
+      <div className="mp-gallery-placeholder">
+        <Placeholder
+          icon={<Icon28CopyOutline width={56} height={56} />}
+          title={t('dupEmptyTitle')}
+        >
+          {t('dupEmptyDesc')}
+        </Placeholder>
+      </div>
     );
   }
 
-  let runningIndex = 0;
+  let runningIndex = photoIndexOffset;
 
   return (
     <Div>
       <div className="mp-dup-groups">
-        {groups.map((group, gIdx) => (
-          <section
-            key={group.groupId}
-            className={`mp-dup-group ${gIdx % 2 === 1 ? 'mp-dup-group--alt' : ''}`}
-          >
-            <div className="mp-dup-group-header">
-              <Text weight="2">
-                {t('dupGroupLabel')} #{gIdx + 1} ({group.photos.length})
-              </Text>
-            </div>
+        {groups.map((group, gIdx) => {
+          const globalGroupIdx = groupIndexOffset + gIdx;
+          return (
+            <section
+              key={group.groupId}
+              className={`mp-dup-group ${globalGroupIdx % 2 === 1 ? 'mp-dup-group--alt' : ''}`}
+            >
+              <div className="mp-dup-group-header">
+                <Text weight="2">
+                  {t('dupGroupLabel')} #{globalGroupIdx + 1} ({group.photos.length})
+                </Text>
+              </div>
 
             <div className="mp-dup-items">
               {group.photos.map((photo) => {
@@ -89,9 +97,10 @@ export function DuplicateGroupList({
                 );
               })}
             </div>
-          </section>
-        ))}
+            </section>
+          );
+        })}
       </div>
     </Div>
   );
-}
+});

@@ -73,7 +73,9 @@ export const CreateAlbumResponseSchema = VkAlbumSchema;
 
 const MovePhotoItemRawSchema = z.object({
   id: z.number().int().positive(),
-  ok: z.union([z.boolean(), z.number()]).transform((v) => Boolean(v)),
+  ok: z
+    .union([z.boolean(), z.number(), z.null()])
+    .transform((v) => v === true || v === 1),
   err: z.number().int().nonnegative().optional().default(0),
 });
 
@@ -81,8 +83,9 @@ export const MovePhotoListRawSchema = z.array(MovePhotoItemRawSchema);
 
 const MoveAllRawSchema = z.object({
   ph_cnt: z.number().int().nonnegative(),
-  moved_ids: z.array(z.number().int().positive()).optional().default([]),
-  err_cnt: z.number().int().nonnegative().optional().default(0),
+  results: z.array(MovePhotoItemRawSchema).optional(),
+  moved_ids: z.array(z.number().int().positive()).optional(),
+  err_cnt: z.number().int().nonnegative().optional(),
   error_code: z.number().int().positive().optional(),
 });
 
@@ -167,10 +170,41 @@ export function validateMoveAllPhotosResponse(
     };
   }
 
-  if (parsed.data.moved_ids.length + parsed.data.err_cnt > parsed.data.ph_cnt) {
+  if (parsed.data.results) {
+    if (parsed.data.results.length !== parsed.data.ph_cnt) {
+      return {
+        ok: false,
+        reason: `Inconsistent moveAllPhotos results: results(${parsed.data.results.length}) != fetched(${parsed.data.ph_cnt})`,
+      };
+    }
+
+    const movedIds: number[] = [];
+    let errCnt = 0;
+    for (const item of parsed.data.results) {
+      if (item.ok) {
+        movedIds.push(item.id);
+      } else {
+        errCnt++;
+      }
+    }
+
+    return {
+      ok: true,
+      data: {
+        phCnt: parsed.data.ph_cnt,
+        movedIds,
+        errCnt,
+      },
+    };
+  }
+
+  const movedIds = parsed.data.moved_ids ?? [];
+  const errCnt = parsed.data.err_cnt ?? 0;
+
+  if (movedIds.length + errCnt > parsed.data.ph_cnt) {
     return {
       ok: false,
-      reason: `Inconsistent moveAllPhotos counts: moved(${parsed.data.moved_ids.length}) + err(${parsed.data.err_cnt}) > fetched(${parsed.data.ph_cnt})`,
+      reason: `Inconsistent moveAllPhotos counts: moved(${movedIds.length}) + err(${errCnt}) > fetched(${parsed.data.ph_cnt})`,
     };
   }
 
@@ -178,8 +212,8 @@ export function validateMoveAllPhotosResponse(
     ok: true,
     data: {
       phCnt: parsed.data.ph_cnt,
-      movedIds: parsed.data.moved_ids,
-      errCnt: parsed.data.err_cnt,
+      movedIds,
+      errCnt,
     },
   };
 }

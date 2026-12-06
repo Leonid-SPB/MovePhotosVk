@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   filterDuplicateGroupsByAlbum,
+  paginateDuplicateGroups,
   pickKeptPhotoId,
   pruneOrphanDuplicateGroups,
   selectDuplicatesByRule,
@@ -90,5 +91,25 @@ describe('duplicates domain rules', () => {
     expect(
       pickKeptPhotoId(allTied, ['highestRes', 'mostLikes', 'oldest', 'mostComments']),
     ).toBe(301);
+  });
+
+  it('paginates duplicate groups without splitting groups across pages', () => {
+    const groups: DuplicateGroup[] = [
+      { groupId: 'g1', photos: [makePhoto(1, 101, 800, 1, 100), makePhoto(2, 102, 800, 1, 101), makePhoto(3, 103, 800, 1, 102)] },
+      { groupId: 'g2', photos: [makePhoto(4, 101, 800, 1, 103), makePhoto(5, 102, 800, 1, 104)] },
+      { groupId: 'g3', photos: [makePhoto(6, 101, 800, 1, 105), makePhoto(7, 102, 800, 1, 106), makePhoto(8, 103, 800, 1, 107)] },
+    ];
+
+    const pages = paginateDuplicateGroups(groups, 5);
+    expect(pages.length).toBe(2);
+    expect(pages[0]?.groups.map((g) => g.groupId)).toEqual(['g1', 'g2']);
+    expect(pages[0]?.groupIndexOffset).toBe(0);
+    expect(pages[0]?.photoIndexOffset).toBe(0);
+    expect(pages[0]?.photos.length).toBe(5);
+
+    expect(pages[1]?.groups.map((g) => g.groupId)).toEqual(['g3']);
+    expect(pages[1]?.groupIndexOffset).toBe(2);
+    expect(pages[1]?.photoIndexOffset).toBe(5);
+    expect(pages[1]?.photos.length).toBe(3);
   });
 });

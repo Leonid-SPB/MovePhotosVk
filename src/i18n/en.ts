@@ -123,6 +123,7 @@ export const en: Record<TranslationKey, string> = {
   lightboxPause: 'Pause slideshow',
   lightboxZoomIn: 'Zoom in',
   lightboxZoomOut: 'Zoom out',
+  lightboxUnavailableDesc: 'Preview could not be loaded. You can open the original photo on VK.',
 
   // Tasks, Progress, Resume & Undo
   taskStatusRunning: 'Running',

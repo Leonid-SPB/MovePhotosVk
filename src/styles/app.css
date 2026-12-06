@@ -57,6 +57,7 @@ body,
   flex: 1 0 auto;
   display: flex;
   flex-direction: column;
+  contain: layout style;
 }
 
 .mp-gallery-placeholder {
@@ -124,6 +125,7 @@ body,
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
   gap: 8px;
+  contain: layout style;
 }
 
 @media (min-width: 768px) {
@@ -425,6 +427,72 @@ body,
   border-bottom-color: rgba(255, 255, 255, 0.65);
 }
 
+.mp-lightbox-unavailable {
+  width: min(380px, 86vw);
+  padding: 28px 24px 24px;
+  box-sizing: border-box;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: radial-gradient(
+    circle at 50% 0%,
+    rgba(56, 70, 96, 0.62) 0%,
+    rgba(22, 27, 38, 0.84) 72%
+  );
+  backdrop-filter: blur(18px);
+  -webkit-backdrop-filter: blur(18px);
+  box-shadow: 0 20px 56px rgba(0, 0, 0, 0.48);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 8px;
+  color: rgba(255, 255, 255, 0.94);
+}
+
+.mp-lightbox-unavailable-art {
+  margin-bottom: 4px;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.35));
+}
+
+.mp-lightbox-unavailable-title {
+  font-size: 17px;
+  line-height: 22px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+}
+
+.mp-lightbox-unavailable-desc {
+  font-size: 13px;
+  line-height: 18px;
+  color: rgba(255, 255, 255, 0.72);
+  max-width: 300px;
+}
+
+.mp-lightbox-unavailable-id {
+  font-size: 12px;
+  line-height: 16px;
+  color: rgba(255, 255, 255, 0.48);
+  font-variant-numeric: tabular-nums;
+}
+
+.mp-lightbox-unavailable-btn {
+  margin-top: 8px;
+  border: 1px solid rgba(114, 174, 255, 0.45);
+  background: rgba(38, 136, 235, 0.24);
+  color: #e8f3ff;
+  border-radius: 10px;
+  padding: 8px 16px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background-color 0.15s ease, border-color 0.15s ease;
+}
+
+.mp-lightbox-unavailable-btn:hover {
+  background: rgba(38, 136, 235, 0.42);
+  border-color: rgba(114, 174, 255, 0.78);
+}
+
 .mp-dup-groups {
   display: flex;
   flex-direction: column;
@@ -435,6 +503,8 @@ body,
   border-radius: 10px;
   padding: 10px 12px;
   background: var(--vkui--color_background_secondary, #f2f3f5);
+  content-visibility: auto;
+  contain-intrinsic-size: auto 160px;
 }
 
 .mp-dup-group--alt {

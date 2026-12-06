@@ -12,6 +12,7 @@ interface PaginationBarProps {
   pagesCount: number;
   dirtyPage: boolean;
   disabled: boolean;
+  canRefresh?: boolean;
   onGoToPage: (pageIndex: number) => void;
   onRefreshPage: () => void;
 }
@@ -25,6 +26,7 @@ export function PaginationBar({
   pagesCount,
   dirtyPage,
   disabled,
+  canRefresh = true,
   onGoToPage,
   onRefreshPage,
 }: PaginationBarProps) {
@@ -91,9 +93,13 @@ export function PaginationBar({
     holdTimerRef.current = setTimeout(repeat, HOLD_INITIAL_DELAY_MS);
   };
 
-  if (pagesCount <= 0) {
-    return null;
-  }
+  const hasPages = pagesCount > 0;
+  const pageOptions = hasPages
+    ? Array.from({ length: pagesCount }, (_, idx) => ({
+        value: String(idx),
+        label: `${idx + 1} / ${pagesCount}`,
+      }))
+    : [{ value: '0', label: '0 / 0' }];
 
   return (
     <div className="mp-toolbar-group" aria-label={t('pageLabel')}>
@@ -101,14 +107,14 @@ export function PaginationBar({
       <IconButton
         aria-label={t('pagePrev')}
         title={t('tooltipPagePrev')}
-        disabled={disabled || displayedPage <= 0}
+        disabled={disabled || !hasPages || displayedPage <= 0}
         onMouseDown={() => startHold(-1)}
         onMouseUp={stopHoldAndCommit}
         onMouseLeave={() => {
           if (holdTimerRef.current) stopHoldAndCommit();
         }}
         onClick={() => {
-          if (previewPage === null && currentPage > 0) {
+          if (previewPage === null && hasPages && currentPage > 0) {
             onGoToPage(currentPage - 1);
           }
         }}
@@ -132,11 +138,8 @@ export function PaginationBar({
               title: t('tooltipPageSelect'),
             },
           }}
-          options={Array.from({ length: pagesCount }, (_, idx) => ({
-            value: String(idx),
-            label: `${idx + 1} / ${pagesCount}`,
-          }))}
-          value={String(displayedPage)}
+          options={pageOptions}
+          value={hasPages ? String(displayedPage) : '0'}
           disabled={disabled || pagesCount <= 1}
           onChange={(e) => onGoToPage(Number(e.target.value))}
         />
@@ -145,14 +148,14 @@ export function PaginationBar({
       <IconButton
         aria-label={t('pageNext')}
         title={t('tooltipPageNext')}
-        disabled={disabled || displayedPage >= pagesCount - 1}
+        disabled={disabled || !hasPages || displayedPage >= pagesCount - 1}
         onMouseDown={() => startHold(1)}
         onMouseUp={stopHoldAndCommit}
         onMouseLeave={() => {
           if (holdTimerRef.current) stopHoldAndCommit();
         }}
         onClick={() => {
-          if (previewPage === null && currentPage < pagesCount - 1) {
+          if (previewPage === null && hasPages && currentPage < pagesCount - 1) {
             onGoToPage(currentPage + 1);
           }
         }}
@@ -165,7 +168,7 @@ export function PaginationBar({
         size="s"
         title={t('tooltipPageRefresh')}
         before={<Icon20RefreshOutline />}
-        disabled={disabled && !dirtyPage}
+        disabled={!canRefresh || (disabled && !dirtyPage)}
         onClick={onRefreshPage}
       >
         {t('pageRefresh')}

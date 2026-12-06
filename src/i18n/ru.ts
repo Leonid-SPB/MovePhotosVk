@@ -121,6 +121,7 @@ export const ru = {
   lightboxPause: 'Пауза слайд-шоу',
   lightboxZoomIn: 'Увеличить',
   lightboxZoomOut: 'Уменьшить',
+  lightboxUnavailableDesc: 'Не удалось загрузить превью. Вы можете открыть оригинал фотографии ВКонтакте.',
 
   // Tasks, Progress, Resume & Undo
   taskStatusRunning: 'Выполняется',

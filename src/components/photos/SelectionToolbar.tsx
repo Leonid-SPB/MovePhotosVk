@@ -89,7 +89,9 @@ export function SelectionToolbar({
           {t('selectedCounter')}:{' '}
           {allSelected
             ? `${t('allAlbumSelectedLabel')} (${totalAlbumCount})`
-            : `${selectedCount} / ${pageTotal}`}
+            : isDuplicatesView
+              ? `${selectedCount} / ${totalAlbumCount}`
+              : `${selectedCount} / ${pageTotal}`}
         </Text>
       </div>
 

@@ -177,3 +177,58 @@ export function flattenDuplicateGroups(groups: DuplicateGroup[]): VkPhoto[] {
   }
   return flat;
 }
+
+export const DUPLICATE_PAGE_MAX_PHOTOS = 100;
+
+export interface DuplicateGroupPage {
+  groups: DuplicateGroup[];
+  groupIndexOffset: number;
+  photoIndexOffset: number;
+  photos: VkPhoto[];
+}
+
+/**
+ * Packs whole duplicate groups into pages of up to `maxPhotosPerPage` photos
+ * (never splitting a group across pages) so large duplicate lists render instantaneously.
+ */
+export function paginateDuplicateGroups(
+  groups: DuplicateGroup[],
+  maxPhotosPerPage: number = DUPLICATE_PAGE_MAX_PHOTOS,
+): DuplicateGroupPage[] {
+  if (groups.length === 0) return [];
+
+  const pages: DuplicateGroupPage[] = [];
+  let currentGroups: DuplicateGroup[] = [];
+  let currentPhotos: VkPhoto[] = [];
+  let groupOffset = 0;
+  let photoOffset = 0;
+
+  for (let i = 0; i < groups.length; i++) {
+    const group = groups[i]!;
+    if (currentGroups.length > 0 && currentPhotos.length + group.photos.length > maxPhotosPerPage) {
+      pages.push({
+        groups: currentGroups,
+        groupIndexOffset: groupOffset,
+        photoIndexOffset: photoOffset,
+        photos: currentPhotos,
+      });
+      groupOffset = i;
+      photoOffset += currentPhotos.length;
+      currentGroups = [];
+      currentPhotos = [];
+    }
+    currentGroups.push(group);
+    currentPhotos.push(...group.photos);
+  }
+
+  if (currentGroups.length > 0) {
+    pages.push({
+      groups: currentGroups,
+      groupIndexOffset: groupOffset,
+      photoIndexOffset: photoOffset,
+      photos: currentPhotos,
+    });
+  }
+
+  return pages;
+}

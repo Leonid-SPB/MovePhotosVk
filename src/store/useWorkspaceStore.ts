@@ -7,6 +7,7 @@ import {
 import {
   filterDuplicateGroupsByAlbum,
   flattenDuplicateGroups,
+  paginateDuplicateGroups,
   pruneOrphanDuplicateGroups,
   selectDuplicatesByRule,
   type DuplicateGroup,
@@ -259,16 +260,24 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     }
 
     if (srcAlbum === VIRTUAL_ALBUM_IDS.DUPLICATES) {
-      const view = recomputeLocalView(
-        state.duplicatesPhotos,
-        'byOrder',
-        false,
-        shuffleSeed,
-        filters,
-        true,
-        pageIndex,
+      const visibleGroups = filterDuplicateGroupsByAlbum(
+        state.duplicateGroups,
+        filters.duplicateAlbumId,
       );
-      set({ ...view, loadingPhotos: false, loadingProgress: null, dirtyPage: false });
+      const dupPages = paginateDuplicateGroups(visibleGroups);
+      const pagesCount = dupPages.length;
+      const clampedPage = pagesCount > 0 ? Math.min(Math.max(0, pageIndex), pagesCount - 1) : 0;
+      const currentDupPage = dupPages[clampedPage];
+      const totalPhotosCount = flattenDuplicateGroups(visibleGroups).length;
+      set({
+        totalPhotosCount,
+        pagesCount,
+        currentPage: clampedPage,
+        pagePhotos: currentDupPage?.photos ?? [],
+        loadingPhotos: false,
+        loadingProgress: null,
+        dirtyPage: false,
+      });
       return;
     }
 
@@ -474,7 +483,38 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     async setSrcAlbum(runtime, srcAlbum) {
       cancelActivePhotoLoad();
-      const prefs = get().preferences;
+      const state = get();
+      const prefs = state.preferences;
+
+      // Coalesce switching to Found Duplicates into a single synchronous state update
+      if (srcAlbum === VIRTUAL_ALBUM_IDS.DUPLICATES) {
+        const visibleGroups = filterDuplicateGroupsByAlbum(
+          state.duplicateGroups,
+          state.filters.duplicateAlbumId,
+        );
+        const dupPages = paginateDuplicateGroups(visibleGroups);
+        const visibleTotal = flattenDuplicateGroups(visibleGroups).length;
+        set({
+          srcAlbum,
+          reverseOrder: prefs.reverseOrder,
+          totalPhotosCount: visibleTotal,
+          pagesCount: dupPages.length,
+          currentPage: 0,
+          pagePhotos: dupPages[0]?.photos ?? [],
+          pagesCache: {},
+          fullAlbumCache: null,
+          dirtyPage: false,
+          loadingPhotos: false,
+          loadingProgress: null,
+          selectedIds: [],
+          allSelected: false,
+          lastClickedIndex: null,
+          errorMessage: null,
+          warningMessage: null,
+        });
+        return;
+      }
+
       const nextReverse =
         srcAlbum === SERVICE_ALBUM_IDS.SAVED
           ? prefs.savedAlbumReverseOrder
@@ -540,10 +580,13 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     },
 
     async goToPage(runtime, pageIndex) {
-      const { pagesCount, allSelected } = get();
+      const { pagesCount, allSelected, srcAlbum } = get();
       if (allSelected || pagesCount <= 0) return;
       const clamped = Math.min(Math.max(0, pageIndex), pagesCount - 1);
-      set({ selectedIds: [], lastClickedIndex: null });
+      // Keep Smart Select selections intact while browsing duplicate pages
+      if (srcAlbum !== VIRTUAL_ALBUM_IDS.DUPLICATES) {
+        set({ selectedIds: [], lastClickedIndex: null });
+      }
       await loadCurrentAlbumPage(runtime, clamped);
     },
 
@@ -589,22 +632,25 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
             }
           : null;
         const isDupView = s.srcAlbum === VIRTUAL_ALBUM_IDS.DUPLICATES;
+        const visibleDupGroups = isDupView
+          ? filterDuplicateGroupsByAlbum(nextDupGroups, s.filters.duplicateAlbumId)
+          : [];
+        const dupPages = isDupView ? paginateDuplicateGroups(visibleDupGroups) : [];
+        const nextDupPagesCount = dupPages.length;
+        const clampedDupPage =
+          nextDupPagesCount > 0 ? Math.min(s.currentPage, nextDupPagesCount - 1) : 0;
         const finalPagePhotos = isDupView
-          ? slicePhotoPage(
-              applyPhotoFilters(
-                flattenDuplicateGroups(
-                  filterDuplicateGroupsByAlbum(nextDupGroups, s.filters.duplicateAlbumId),
-                ),
-                s.filters,
-                true,
-              ),
-              s.currentPage,
-              APP_CONFIG.PHOTOS_PER_PAGE,
-            )
+          ? (dupPages[clampedDupPage]?.photos ?? [])
           : nextPagePhotos;
-        const finalTotal = isDupView ? nextDups.length : nextTotal;
+        const finalTotal = isDupView
+          ? flattenDuplicateGroups(visibleDupGroups).length
+          : nextTotal;
+        const finalPagesCount = isDupView
+          ? nextDupPagesCount
+          : computePagesCount(finalTotal, APP_CONFIG.PHOTOS_PER_PAGE);
+        const finalCurrentPage = isDupView ? clampedDupPage : s.currentPage;
         const nextPagesCache: Record<number, VkPhoto[]> = {
-          [s.currentPage]: finalPagePhotos,
+          [finalCurrentPage]: finalPagePhotos,
         };
         const nextDstCount =
           s.dstAlbum === dstAlbumId ? s.dstAlbumCount + movedIds.length : s.dstAlbumCount;
@@ -617,7 +663,8 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
           duplicatesPhotos: nextDups,
           lastDuplicateScanCache: nextScanCache,
           totalPhotosCount: finalTotal,
-          pagesCount: computePagesCount(finalTotal, APP_CONFIG.PHOTOS_PER_PAGE),
+          pagesCount: finalPagesCount,
+          currentPage: finalCurrentPage,
           dstAlbumCount: nextDstCount,
           selectedIds: s.selectedIds.filter((id) => !movedSet.has(id)),
           dirtyPage: finalPagePhotos.length > 0,
@@ -750,24 +797,27 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     setDuplicateResults(groups, scanCache) {
       const flat = flattenDuplicateGroups(groups);
-      const pagesCount = computePagesCount(flat.length, APP_CONFIG.PHOTOS_PER_PAGE);
-      const firstPage = slicePhotoPage(flat, 0, APP_CONFIG.PHOTOS_PER_PAGE);
-      set((s) => ({
-        srcAlbum: VIRTUAL_ALBUM_IDS.DUPLICATES,
-        duplicateGroups: groups,
-        duplicatesPhotos: flat,
-        lastDuplicateScanCache: scanCache !== undefined ? scanCache : s.lastDuplicateScanCache,
-        totalPhotosCount: flat.length,
-        pagesCount,
-        currentPage: 0,
-        pagePhotos: firstPage,
-        pagesCache: {},
-        fullAlbumCache: null,
-        dirtyPage: false,
-        selectedIds: [],
-        allSelected: false,
-        lastClickedIndex: null,
-      }));
+      set((s) => {
+        const visibleGroups = filterDuplicateGroupsByAlbum(groups, s.filters.duplicateAlbumId);
+        const dupPages = paginateDuplicateGroups(visibleGroups);
+        const visibleTotal = flattenDuplicateGroups(visibleGroups).length;
+        return {
+          srcAlbum: VIRTUAL_ALBUM_IDS.DUPLICATES,
+          duplicateGroups: groups,
+          duplicatesPhotos: flat,
+          lastDuplicateScanCache: scanCache !== undefined ? scanCache : s.lastDuplicateScanCache,
+          totalPhotosCount: visibleTotal,
+          pagesCount: dupPages.length,
+          currentPage: 0,
+          pagePhotos: dupPages[0]?.photos ?? [],
+          pagesCache: {},
+          fullAlbumCache: null,
+          dirtyPage: false,
+          selectedIds: [],
+          allSelected: false,
+          lastClickedIndex: null,
+        };
+      });
     },
 
     async updateDuplicatePreferences(runtime, settings) {

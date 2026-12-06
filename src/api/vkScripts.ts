@@ -43,8 +43,7 @@ export function buildMovePhotoListScript(
     `var oid=${ownerId},tid=${targetAlbumId},phl=[${photoIds.join(',')}],rsp=[],i=0,r;`,
     'while(i<phl.length){',
     'r=API.photos.move({owner_id:oid,target_album_id:tid,photo_id:phl[i]});',
-    'if(r==1){rsp.push({id:phl[i],ok:1,err:0});}',
-    'else{rsp.push({id:phl[i],ok:0,err:1});}',
+    'rsp.push({id:phl[i],ok:r});',
     'i=i+1;',
     '}',
     'return rsp;',
@@ -69,16 +68,14 @@ export function buildMoveAllPhotosScript(
 
   return [
     `var oid=${ownerId},sid=${srcAlbumId},tid=${targetAlbumId},skp=${skipCnt};`,
-    'var phl,i=0,err_cnt=0,moved_ids=[],r;',
-    `phl=API.photos.get({owner_id:oid,album_id:sid,offset:skp,count:${APP_CONFIG.EXECUTE_MOVE_ALL_BATCH_SIZE}});`,
-    'if(phl==false||phl==null){return {ph_cnt:0,moved_ids:[],err_cnt:0,error_code:1};}',
-    'while(i<phl.items.length){',
-    'r=API.photos.move({owner_id:oid,target_album_id:tid,photo_id:phl.items[i].id});',
-    'if(r==1){moved_ids.push(phl.items[i].id);}',
-    'else{err_cnt=err_cnt+1;}',
+    `var phl=API.photos.get({owner_id:oid,album_id:sid,offset:skp,count:${APP_CONFIG.EXECUTE_MOVE_ALL_BATCH_SIZE}});`,
+    'var items=phl.items,rsp=[],i=0,r;',
+    'while(i<items.length){',
+    'r=API.photos.move({owner_id:oid,target_album_id:tid,photo_id:items[i].id});',
+    'rsp.push({id:items[i].id,ok:r});',
     'i=i+1;',
     '}',
-    'return {ph_cnt:phl.items.length,moved_ids:moved_ids,err_cnt:err_cnt};',
+    'return {ph_cnt:items.length,results:rsp};',
   ].join('');
 }
 
@@ -107,7 +104,7 @@ export function buildReorderPhotoListScript(
     `var oid=${ownerId},pida=${afterPhotoId},phl=[${photoIds.join(',')}],i=0,r;`,
     'while(i<phl.length){',
     'r=API.photos.reorderPhotos({owner_id:oid,after:pida,photo_id:phl[i]});',
-    'if(r!=1){return {count:i,last_id:pida,error_code:1};}',
+    'if((""+r)!="1"){return {count:i,last_id:pida,error_code:1};}',
     'pida=phl[i];',
     'i=i+1;',
     '}',

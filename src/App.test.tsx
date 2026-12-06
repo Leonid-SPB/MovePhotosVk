@@ -329,4 +329,73 @@ describe('App Phase 4 & 5 workspace', () => {
       { timeout: 4000 },
     );
   });
+
+  it('always renders paginator controls above the selection toolbar and disables them when no album is selected', async () => {
+    const bridge = createMockVkBridge(100001);
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    await screen.findByLabelText('Откуда');
+
+    // Paginator controls are visible even with no source album selected, and inactive
+    const prevBtn = screen.getByRole('button', { name: 'Предыдущая страница' });
+    const nextBtn = screen.getByRole('button', { name: 'Следующая страница' });
+    const pageInput = screen.getByRole('combobox', { name: 'Страница' });
+    const refreshBtn = screen.getByRole('button', { name: 'Обновить' });
+
+    expect(prevBtn).toBeDisabled();
+    expect(nextBtn).toBeDisabled();
+    expect(pageInput).toBeDisabled();
+    expect(pageInput).toHaveValue('0 / 0');
+    expect(refreshBtn).toBeDisabled();
+
+    // Paginator toolbar appears BEFORE (above) the Selection & Filter toolbar in the DOM
+    const filterBtn = screen.getByRole('button', { name: 'Фильтр и сортировка' });
+    expect(
+      Boolean(prevBtn.compareDocumentPosition(filterBtn) & Node.DOCUMENT_POSITION_FOLLOWING),
+    ).toBe(true);
+
+    // Selecting an album activates Refresh while keeping prev/next disabled for a 1-page album
+    await selectCustomOption('Откуда', /Archive/);
+    await waitFor(() => {
+      expect(screen.getByRole('button', { name: 'Обновить' })).not.toBeDisabled();
+      expect(screen.getByRole('combobox', { name: 'Страница' })).toHaveValue('1 / 1');
+    });
+  });
+
+  it('renders custom unavailable fallback card in fullscreen lightbox for photos without image URLs', async () => {
+    const base = createMockVkBridge(100001);
+    const bridge = {
+      ...base,
+      async callApiMethod(method: string, params: Record<string, string | number>) {
+        const res = await base.callApiMethod(
+          method,
+          params as Parameters<typeof base.callApiMethod>[1],
+        );
+        if (method === 'photos.get' && res && typeof res === 'object' && 'items' in res) {
+          const items = (res as { items: Array<{ sizes: unknown[] }> }).items;
+          if (items[0]) {
+            items[0] = { ...items[0], sizes: [] };
+          }
+          return { ...(res as Record<string, unknown>), items };
+        }
+        return res;
+      },
+    };
+
+    render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
+
+    await selectCustomOption('Откуда', /Archive/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(5);
+    });
+
+    const zoomBtns = screen.getAllByRole('button', { name: 'Увеличить фото' });
+    fireEvent.click(zoomBtns[0]!);
+
+    expect(
+      await screen.findByText(
+        'Не удалось загрузить превью. Вы можете открыть оригинал фотографии ВКонтакте.',
+      ),
+    ).toBeInTheDocument();
+  });
 });

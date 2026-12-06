@@ -158,13 +158,13 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
       const matching = photos
         .filter((p) => p.owner_id === ownerId && p.album_id === srcId)
         .slice(skip, skip + 24);
-      const movedIds: number[] = [];
+      const results: Array<{ id: number; ok: number }> = [];
       for (const p of matching) {
         p.album_id = targetId;
-        movedIds.push(p.id);
+        results.push({ id: p.id, ok: 1 });
       }
       syncAlbumSizes(ownerId);
-      return { ph_cnt: matching.length, moved_ids: movedIds, err_cnt: 0 };
+      return { ph_cnt: matching.length, results };
     }
 
     // 3. reorderPhotoList

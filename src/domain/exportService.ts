@@ -20,11 +20,17 @@ export function sanitizeFilename(name: string): string {
   return cleaned || 'vk_album';
 }
 
-export function buildExportMetadataJson(albumTitle: string, photos: VkPhoto[]): string {
+export function buildExportMetadataJson(
+  albumTitle: string,
+  photos: VkPhoto[],
+  albumDescription: string = '',
+): string {
+  const trimmedDesc = albumDescription.trim();
   const payload = {
     exportedAt: new Date().toISOString(),
     generator: 'MovePhotosVk 4.0',
     albumTitle,
+    ...(trimmedDesc ? { albumDescription: trimmedDesc } : {}),
     count: photos.length,
     photos: photos.map((p, idx) => ({
       index: idx + 1,
@@ -49,8 +55,11 @@ export function buildExportHtmlGallery(
   albumTitle: string,
   photos: VkPhoto[],
   localFileMap?: Map<number, string>,
+  albumDescription: string = '',
 ): string {
   const safeTitle = escapeHtml(albumTitle);
+  const trimmedDesc = albumDescription.trim();
+  const safeDesc = trimmedDesc ? escapeHtml(trimmedDesc) : '';
   const itemsHtml = photos
     .map((photo, idx) => {
       const src = localFileMap?.get(photo.id) ?? getFullImageUrl(photo);
@@ -76,10 +85,11 @@ export function buildExportHtmlGallery(
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1" />
-  <title>${safeTitle} — MovePhotosVk 4.0</title>
+  <title>Album: ${safeTitle} — MovePhotosVk 4.0</title>
   <style>
     body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; padding: 20px; background: #f5f6f8; color: #1c2333; }
-    h1 { text-align: center; margin-bottom: 24px; }
+    h1 { text-align: center; margin-bottom: ${safeDesc ? '10px' : '24px'}; }
+    .album-description { max-width: 960px; margin: 0 auto 24px; text-align: center; color: #5c6678; font-size: 15px; line-height: 1.5; white-space: pre-wrap; word-break: break-word; }
     .gallery { max-width: 960px; margin: 0 auto; display: flex; flex-direction: column; gap: 24px; }
     .photo-item { margin: 0; padding: 16px; background: #fff; border-radius: 12px; box-shadow: 0 2px 8px rgba(0,0,0,0.06); }
     .photo-item img { max-width: 100%; height: auto; display: block; margin: 0 auto 12px; border-radius: 6px; }
@@ -88,7 +98,7 @@ export function buildExportHtmlGallery(
   </style>
 </head>
 <body>
-  <h1>${safeTitle} (${photos.length})</h1>
+  <h1>Album: ${safeTitle} (${photos.length})</h1>${safeDesc ? `\n  <p class="album-description">${safeDesc}</p>` : ''}
   <main class="gallery">
 ${itemsHtml}
   </main>
@@ -106,6 +116,7 @@ export function buildAlbumZipBytes(
   albumTitle: string,
   allPhotos: VkPhoto[],
   downloadedEntries: ZipPhotoEntry[],
+  albumDescription: string = '',
 ): Uint8Array {
   const localFileMap = new Map<number, string>();
   const zipFiles: Zippable = {};
@@ -117,8 +128,8 @@ export function buildAlbumZipBytes(
     zipFiles[relPath] = [entry.bytes, { level: 0 }];
   }
 
-  const html = buildExportHtmlGallery(albumTitle, allPhotos, localFileMap);
-  const metadata = buildExportMetadataJson(albumTitle, allPhotos);
+  const html = buildExportHtmlGallery(albumTitle, allPhotos, localFileMap, albumDescription);
+  const metadata = buildExportMetadataJson(albumTitle, allPhotos, albumDescription);
   zipFiles['index.html'] = [strToU8(html), { level: 6 }];
   zipFiles['metadata.json'] = [strToU8(metadata), { level: 6 }];
 

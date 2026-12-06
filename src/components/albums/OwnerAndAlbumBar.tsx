@@ -1,3 +1,4 @@
+import { memo, useMemo } from 'react';
 import {
   Banner,
   Button,
@@ -37,7 +38,7 @@ interface OwnerAndAlbumBarProps {
   onRefreshAlbums: () => void;
 }
 
-export function OwnerAndAlbumBar({
+export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
   userId,
   ownerId,
   groups,
@@ -53,50 +54,60 @@ export function OwnerAndAlbumBar({
   onOpenCreateAlbum,
   onRefreshAlbums,
 }: OwnerAndAlbumBarProps) {
-  const { t } = useI18n();
+  const { t, language } = useI18n();
 
-  const srcAlbums = filterSourceAlbums(albums, ownerId);
-  const dstAlbums = filterDestinationAlbums(albums, ownerId);
+  const srcAlbums = useMemo(() => filterSourceAlbums(albums, ownerId), [albums, ownerId]);
+  const dstAlbums = useMemo(() => filterDestinationAlbums(albums, ownerId), [albums, ownerId]);
 
   const srcValue = String(srcAlbum);
   const dstValue = String(dstAlbum);
 
-  const ownerOptions = [
-    { value: String(userId), label: t('myAlbums') },
-    ...groups.map((g) => ({ value: String(-g.id), label: g.name })),
-  ];
+  const ownerOptions = useMemo(
+    () => [
+      { value: String(userId), label: t('myAlbums') },
+      ...groups.map((g) => ({ value: String(-g.id), label: g.name })),
+    ],
+    [userId, groups, t],
+  );
 
-  const srcOptions = [
-    { value: VIRTUAL_ALBUM_IDS.NONE, label: t('albumNotSelected') },
-    { value: VIRTUAL_ALBUM_IDS.DUPLICATES, label: t('duplicatesAlbum') },
-    ...srcAlbums.map((album) => ({
-      value: String(album.id),
-      label: `${album.title} (${album.size})`,
-    })),
-  ];
+  const srcOptions = useMemo(
+    () => [
+      { value: VIRTUAL_ALBUM_IDS.NONE, label: t('albumNotSelected') },
+      { value: VIRTUAL_ALBUM_IDS.DUPLICATES, label: t('duplicatesAlbum') },
+      ...srcAlbums.map((album) => ({
+        value: String(album.id),
+        label: `${album.title} (${album.size})`,
+      })),
+    ],
+    [srcAlbums, t],
+  );
 
-  const dstOptions = [
-    { value: VIRTUAL_ALBUM_IDS.NONE, label: t('albumNotSelected') },
-    { value: VIRTUAL_ALBUM_IDS.EXPORT, label: t('saveLocallyOption') },
-    ...dstAlbums.map((album) => ({
-      value: String(album.id),
-      label: `${album.title} (${album.size})`,
-    })),
-  ];
+  const dstOptions = useMemo(
+    () => [
+      { value: VIRTUAL_ALBUM_IDS.NONE, label: t('albumNotSelected') },
+      { value: VIRTUAL_ALBUM_IDS.EXPORT, label: t('saveLocallyOption') },
+      ...dstAlbums.map((album) => ({
+        value: String(album.id),
+        label: `${album.title} (${album.size})`,
+      })),
+    ],
+    [dstAlbums, t],
+  );
 
-  // Key VKUI CustomSelect by the active option label so display text stays in sync
-  // when album photo counts or UI language change without changing the selected value.
-  const ownerSelectedLabel =
-    ownerOptions.find((o) => o.value === String(ownerId))?.label ?? String(ownerId);
-  const srcSelectedLabel = srcOptions.find((o) => o.value === srcValue)?.label ?? srcValue;
-  const dstSelectedLabel = dstOptions.find((o) => o.value === dstValue)?.label ?? dstValue;
+  // Key VKUI CustomSelect ONLY by album counts & language (NOT by selected value/label)
+  // so selecting an album never unmounts/remounts the open dropdown portal, while refreshed
+  // album sizes after moves/undos or RU/EN switches immediately sync the displayed label.
+  const albumsSignature = useMemo(
+    () => `${ownerId}:${language}:${albums.map((a) => `${a.id}=${a.size}`).join(',')}`,
+    [ownerId, language, albums],
+  );
 
   return (
     <Group>
       <FormItem top={t('ownerLabel')} bottom={t('sameOwnerHint')}>
         <div className="mp-row-inline">
           <CustomSelect
-            key={`owner-${ownerSelectedLabel}`}
+            key={`owner-${language}-${groups.length}`}
             title={t('tooltipOwnerSelect')}
             slotProps={{
               select: {
@@ -138,7 +149,7 @@ export function OwnerAndAlbumBar({
             noPadding
           >
             <CustomSelect
-              key={`src-${ownerId}-${srcSelectedLabel}`}
+              key={`src-${albumsSignature}`}
               title={t('tooltipSrcAlbum')}
               slotProps={{
                 select: {
@@ -169,7 +180,7 @@ export function OwnerAndAlbumBar({
           >
             <div className="mp-row-inline">
               <CustomSelect
-                key={`dst-${ownerId}-${dstSelectedLabel}`}
+                key={`dst-${albumsSignature}`}
                 title={t('tooltipDstAlbum')}
                 slotProps={{
                   select: {
@@ -219,4 +230,4 @@ export function OwnerAndAlbumBar({
       )}
     </Group>
   );
-}
+});

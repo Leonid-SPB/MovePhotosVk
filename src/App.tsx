@@ -67,9 +67,10 @@ import { checkAlbumOverflow, getPrimaryActionMode } from './domain/albums';
 import {
   filterDuplicateGroupsByAlbum,
   flattenDuplicateGroups,
+  paginateDuplicateGroups,
 } from './domain/duplicates';
 import { countActiveFilters, hasActiveFilters } from './domain/photos';
-import type { TaskCheckpoint, UndoRecord } from './domain/types';
+import type { TaskCheckpoint, UndoRecord, VkPhoto } from './domain/types';
 import { detectInitialLanguage } from './i18n/detect';
 import { I18nProvider, useI18n } from './i18n';
 import {
@@ -253,6 +254,11 @@ function AppContent({
         : [],
     [isDuplicatesView, store.duplicateGroups, store.filters.duplicateAlbumId],
   );
+  const duplicatePages = useMemo(
+    () => (isDuplicatesView ? paginateDuplicateGroups(visibleDuplicateGroups) : []),
+    [isDuplicatesView, visibleDuplicateGroups],
+  );
+  const currentDuplicatePage = duplicatePages[store.currentPage] ?? duplicatePages[0] ?? null;
   const lightboxPhotos = useMemo(
     () => (isDuplicatesView ? flattenDuplicateGroups(visibleDuplicateGroups) : store.pagePhotos),
     [isDuplicatesView, visibleDuplicateGroups, store.pagePhotos],
@@ -286,6 +292,43 @@ function AppContent({
   const handleVisibleIdsChange = useCallback((ids: number[]) => {
     visibleIdsRef.current = ids;
   }, []);
+
+  const handleZoomPhoto = useCallback((_photo: VkPhoto, idx: number) => {
+    setLightboxState({ open: true, index: idx });
+  }, []);
+
+  const handleOwnerChange = useCallback(
+    (nextOwnerId: number) => {
+      if (!runtime) return;
+      void store.setOwner(runtime, nextOwnerId);
+    },
+    [runtime, store],
+  );
+
+  const handleSrcAlbumChange = useCallback(
+    (nextSrc: typeof store.srcAlbum) => {
+      if (!runtime) return;
+      void store.setSrcAlbum(runtime, nextSrc);
+    },
+    [runtime, store],
+  );
+
+  const handleDstAlbumChange = useCallback(
+    (nextDst: typeof store.dstAlbum) => {
+      if (!runtime) return;
+      void store.setDstAlbum(runtime, nextDst);
+    },
+    [runtime, store],
+  );
+
+  const handleOpenCreateAlbum = useCallback(() => {
+    setActiveModal(CREATE_ALBUM_MODAL_ID);
+  }, []);
+
+  const handleRefreshAlbums = useCallback(() => {
+    if (!runtime) return;
+    void store.refreshAlbums(runtime);
+  }, [runtime, store]);
 
   const handleToggleVisible = useCallback(() => {
     const ids =
@@ -356,9 +399,15 @@ function AppContent({
       const exportPhotos = exportPool.filter((p) => store.allSelected || selectedSet.has(p.id));
       if (exportPhotos.length === 0) return;
 
+      const srcAlbumDescription =
+        typeof store.srcAlbum === 'number'
+          ? (albums.find((a) => a.id === store.srcAlbum)?.description ?? '')
+          : '';
+
       const outcome = await runExportTask({
         ownerId: store.ownerId,
         albumTitle: getAlbumLabel(store.srcAlbum),
+        albumDescription: srcAlbumDescription,
         photos: exportPhotos,
         supportsZipDownload: capabilities.supportsBlobDownload,
         taskEngine: runtime.taskEngine,
@@ -447,11 +496,13 @@ function AppContent({
         return;
       }
 
-      // Move selected photos (single/multi/page/visible/filtered)
+      // Move selected photos (single/multi/page/visible/filtered/duplicates)
       const selectedSet = new Set(store.selectedIds);
-      const sourcePool = store.allSelected && store.fullAlbumCache
-        ? store.fullAlbumCache
-        : store.pagePhotos;
+      const sourcePool = isDuplicatesView
+        ? store.duplicatesPhotos
+        : store.allSelected && store.fullAlbumCache
+          ? store.fullAlbumCache
+          : store.pagePhotos;
       const itemsToMove = sourcePool
         .filter((p) => store.allSelected || selectedSet.has(p.id))
         .map((p) => ({ photoId: p.id, fromAlbumId: p.album_id }));
@@ -493,6 +544,7 @@ function AppContent({
     capabilities.supportsBlobDownload,
     isDuplicatesView,
     lightboxPhotos,
+    albums,
   ]);
 
   const effectiveDupScopeAlbumId =
@@ -919,11 +971,11 @@ function AppContent({
                   srcPhotosCount={store.totalPhotosCount}
                   dstAlbumCount={store.dstAlbumCount}
                   disabled={store.loadingAlbums || isTaskBusy}
-                  onOwnerChange={(nextOwnerId) => void store.setOwner(runtime, nextOwnerId)}
-                  onSrcAlbumChange={(nextSrc) => void store.setSrcAlbum(runtime, nextSrc)}
-                  onDstAlbumChange={(nextDst) => void store.setDstAlbum(runtime, nextDst)}
-                  onOpenCreateAlbum={() => setActiveModal(CREATE_ALBUM_MODAL_ID)}
-                  onRefreshAlbums={() => void store.refreshAlbums(runtime)}
+                  onOwnerChange={handleOwnerChange}
+                  onSrcAlbumChange={handleSrcAlbumChange}
+                  onDstAlbumChange={handleDstAlbumChange}
+                  onOpenCreateAlbum={handleOpenCreateAlbum}
+                  onRefreshAlbums={handleRefreshAlbums}
                 />
 
                 <TaskProgressCard
@@ -963,6 +1015,33 @@ function AppContent({
                 <Group className="mp-gallery-group">
                   <div className="mp-sticky-controls">
                     <Div>
+                      <div className="mp-toolbar-row">
+                        <PaginationBar
+                          currentPage={store.currentPage}
+                          pagesCount={store.pagesCount}
+                          dirtyPage={store.dirtyPage}
+                          disabled={store.loadingPhotos || store.allSelected || isTaskBusy}
+                          canRefresh={
+                            !isDuplicatesView && store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE
+                          }
+                          onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
+                          onRefreshPage={() => void store.refreshCurrentPage(runtime)}
+                        />
+                        <Button
+                          size="s"
+                          mode="secondary"
+                          title={t('tooltipDupSearch')}
+                          before={<Icon20CopyOutline />}
+                          disabled={isTaskBusy || store.allSelected}
+                          onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
+                        >
+                          {t('dupSearchBtn')}
+                        </Button>
+                      </div>
+                    </Div>
+
+                    <Separator />
+                    <Div>
                       <SelectionToolbar
                         pageTotal={store.pagePhotos.length}
                         totalAlbumCount={store.totalPhotosCount}
@@ -979,44 +1058,18 @@ function AppContent({
                         onOpenFilterSort={() => setActiveModal(FILTER_SORT_MODAL_ID)}
                       />
                     </Div>
-
-                    <Separator />
-                    <Div>
-                      <div className="mp-toolbar-row">
-                        {store.pagesCount > 0 ? (
-                          <PaginationBar
-                            currentPage={store.currentPage}
-                            pagesCount={store.pagesCount}
-                            dirtyPage={store.dirtyPage}
-                            disabled={store.loadingPhotos || store.allSelected || isTaskBusy}
-                            onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
-                            onRefreshPage={() => void store.refreshCurrentPage(runtime)}
-                          />
-                        ) : (
-                          <div />
-                        )}
-                        <Button
-                          size="s"
-                          mode="secondary"
-                          title={t('tooltipDupSearch')}
-                          before={<Icon20CopyOutline />}
-                          disabled={isTaskBusy || store.allSelected}
-                          onClick={() => setActiveModal(DUPLICATE_SETTINGS_MODAL_ID)}
-                        >
-                          {t('dupSearchBtn')}
-                        </Button>
-                      </div>
-                    </Div>
                   </div>
 
                   <div className="mp-gallery-body">
                     {isDuplicatesView ? (
                       <DuplicateGroupList
-                        groups={visibleDuplicateGroups}
+                        groups={currentDuplicatePage?.groups ?? []}
+                        groupIndexOffset={currentDuplicatePage?.groupIndexOffset ?? 0}
+                        photoIndexOffset={currentDuplicatePage?.photoIndexOffset ?? 0}
                         selectedIds={store.selectedIds}
                         albumTitleMap={albumTitleMap}
                         onToggleSelect={store.toggleSelectPhoto}
-                        onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
+                        onZoom={handleZoomPhoto}
                       />
                     ) : (
                       <PhotoGrid
@@ -1028,7 +1081,7 @@ function AppContent({
                         loading={store.loadingPhotos}
                         loadingProgress={store.loadingProgress}
                         onToggleSelect={store.toggleSelectPhoto}
-                        onZoom={(_photo, idx) => setLightboxState({ open: true, index: idx })}
+                        onZoom={handleZoomPhoto}
                         onVisibleIdsChange={handleVisibleIdsChange}
                       />
                     )}
@@ -1100,7 +1153,9 @@ function AppContent({
                       {t('selectedCounter')}:{' '}
                       {store.allSelected
                         ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
-                        : `${store.selectedIds.length} / ${store.pagePhotos.length}`}
+                        : isDuplicatesView
+                          ? `${store.selectedIds.length} / ${store.totalPhotosCount}`
+                          : `${store.selectedIds.length} / ${store.pagePhotos.length}`}
                     </Text>
                     <Button
                       size="m"

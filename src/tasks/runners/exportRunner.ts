@@ -14,6 +14,7 @@ export type ExportModeUsed = 'zip' | 'html_fallback' | 'unsupported';
 export interface ExportTaskOptions {
   ownerId: number;
   albumTitle: string;
+  albumDescription?: string;
   photos: VkPhoto[];
   supportsZipDownload: boolean;
   taskEngine: TaskEngine;
@@ -63,7 +64,12 @@ export async function runExportTask(options: ExportTaskOptions): Promise<ExportT
       if (!options.supportsZipDownload) {
         modeUsed = 'html_fallback';
         filename = `${baseName}_gallery.html`;
-        const html = buildExportHtmlGallery(options.albumTitle, options.photos);
+        const html = buildExportHtmlGallery(
+          options.albumTitle,
+          options.photos,
+          undefined,
+          options.albumDescription,
+        );
         const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         const triggered = downloadImpl(blob, filename);
         if (!triggered) {
@@ -131,14 +137,24 @@ export async function runExportTask(options: ExportTaskOptions): Promise<ExportT
       if (entries.length === 0) {
         modeUsed = 'html_fallback';
         filename = `${baseName}_gallery.html`;
-        const html = buildExportHtmlGallery(options.albumTitle, options.photos);
+        const html = buildExportHtmlGallery(
+          options.albumTitle,
+          options.photos,
+          undefined,
+          options.albumDescription,
+        );
         const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
         const ok = downloadImpl(blob, filename);
         if (!ok) modeUsed = 'unsupported';
         return { undoRecord: null };
       }
 
-      const zipBytes = buildAlbumZipBytes(options.albumTitle, options.photos, entries);
+      const zipBytes = buildAlbumZipBytes(
+        options.albumTitle,
+        options.photos,
+        entries,
+        options.albumDescription,
+      );
       const copy = new Uint8Array(zipBytes.byteLength);
       copy.set(zipBytes);
       const zipBlob = new Blob([copy.buffer], { type: 'application/zip' });

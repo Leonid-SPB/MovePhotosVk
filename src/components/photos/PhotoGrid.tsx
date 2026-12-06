@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useRef } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef } from 'react';
 import { Div, Placeholder, Spinner, Text } from '@vkontakte/vkui';
 import { Icon28PictureOutline } from '@vkontakte/icons';
 import { groupPhotosByDay } from '../../domain/photos';
@@ -20,7 +20,7 @@ interface PhotoGridProps {
   onVisibleIdsChange?: (visibleIds: number[]) => void;
 }
 
-export function PhotoGrid({
+export const PhotoGrid = memo(function PhotoGrid({
   photos,
   selectedIds,
   allSelected,
@@ -186,4 +186,4 @@ export function PhotoGrid({
       </div>
     </Div>
   );
-}
+});
