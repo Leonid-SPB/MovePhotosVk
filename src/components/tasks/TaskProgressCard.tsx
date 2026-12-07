@@ -62,23 +62,30 @@ export function TaskProgressCard({
             ? t('taskStatusAborted')
             : t('taskStatusFailed');
 
+  const isCompletedDuplicateScan =
+    snapshot.type === 'duplicate_scan' && snapshot.status === 'completed';
+
   return (
     <Group>
       <Div>
         <div className="mp-toolbar-row" style={{ marginBottom: 8 }}>
           <div>
             <Text weight="2">
-              {snapshot.label} — {statusText}
+              {isCompletedDuplicateScan
+                ? `${t('dupSearchBtn')}: ${statusText}`
+                : `${snapshot.label} — ${statusText}`}
             </Text>
-            <Footnote>
-              {snapshot.processed} / {snapshot.total} ({snapshot.percent}%)
-              {isRunning && snapshot.etaSeconds !== null
-                ? ` · ${t('taskEtaLabel')}: ${formatEta(snapshot.etaSeconds)}`
-                : ''}
-              {snapshot.failedCount > 0
-                ? ` · ${t('taskErrorsLabel')}: ${snapshot.failedCount}`
-                : ''}
-            </Footnote>
+            {!isCompletedDuplicateScan && (
+              <Footnote>
+                {snapshot.processed} / {snapshot.total} ({snapshot.percent}%)
+                {isRunning && snapshot.etaSeconds !== null
+                  ? ` · ${t('taskEtaLabel')}: ${formatEta(snapshot.etaSeconds)}`
+                  : ''}
+                {snapshot.failedCount > 0
+                  ? ` · ${t('taskErrorsLabel')}: ${snapshot.failedCount}`
+                  : ''}
+              </Footnote>
+            )}
           </div>
 
           <div className="mp-toolbar-group">

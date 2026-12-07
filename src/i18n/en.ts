@@ -78,7 +78,6 @@ export const en: Record<TranslationKey, string> = {
   invertSelection: 'Invert',
   invertSelectionShort: 'Inv',
   selectedCounter: 'Selected',
-  selectedCounterShort: 'Sel',
   allAlbumSelectedLabel: 'All',
   shiftClickHint: 'Shift+click selects a range',
   mobileRangeHint: 'Press and hold a photo to select a range',
@@ -108,7 +107,7 @@ export const en: Record<TranslationKey, string> = {
   filterMinCommentsLabelShort: 'Min. comments',
   filterDupAlbumLabel: 'Filter by album (duplicates)',
   filterDupAlbumAll: 'All albums',
-  filterResetBtn: 'Reset filters',
+  filterResetBtn: 'Reset',
 
   // Grid states
   emptyNoAlbumTitle: 'Select an album',

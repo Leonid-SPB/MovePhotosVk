@@ -10,6 +10,7 @@ import {
   PanelHeaderButton,
   SimpleCell,
   Slider,
+  Subhead,
   Switch,
 } from '@vkontakte/vkui';
 import { Icon24Cancel } from '@vkontakte/icons';
@@ -170,11 +171,16 @@ export function DuplicateSettingsModal({
     >
       <Group>
         <Div>
-          <Footnote>
-            {scopeAlbumTitle
-              ? `${t('dupScopeSingle')}: ${scopeAlbumTitle}`
-              : t('dupScopeAll')}
-          </Footnote>
+          <Subhead className="mp-dup-scope-line">
+            {scopeAlbumTitle ? (
+              <>
+                {t('dupScopeSingle')}:{' '}
+                <strong className="mp-dup-scope-album">{scopeAlbumTitle}</strong>
+              </>
+            ) : (
+              t('dupScopeAll')
+            )}
+          </Subhead>
           {canUseCache && (
             <Footnote style={{ marginTop: 6, color: 'var(--vkui--color_text_accent, #2688eb)' }}>
               {t('dupCachedHint')}

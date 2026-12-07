@@ -76,7 +76,6 @@ export const ru = {
   invertSelection: 'Инверсия',
   invertSelectionShort: 'Инв',
   selectedCounter: 'Выбрано',
-  selectedCounterShort: 'Выбор',
   allAlbumSelectedLabel: 'Все',
   shiftClickHint: 'Shift+клик выделяет диапазон',
   mobileRangeHint: 'Удерживайте нажатие на фото, чтобы выделить диапазон',
@@ -106,7 +105,7 @@ export const ru = {
   filterMinCommentsLabelShort: 'Мин. коммент.',
   filterDupAlbumLabel: 'Фильтр по альбому (дубликаты)',
   filterDupAlbumAll: 'Все альбомы',
-  filterResetBtn: 'Сбросить фильтры',
+  filterResetBtn: 'Сбросить',
 
   // Grid states
   emptyNoAlbumTitle: 'Выберите альбом',

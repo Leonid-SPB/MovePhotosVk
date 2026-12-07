@@ -442,7 +442,7 @@ describe('App Phase 4 & 5 workspace', () => {
     expect(mobileSelectVisibleBtn).toBeInTheDocument();
     expect(mobileInvertBtn).toBeInTheDocument();
     expect(mobileSelectDstBtn).toBeInTheDocument();
-    expect(screen.getAllByText('Выбор: 0/0')).toHaveLength(1);
+    expect(screen.getAllByText('Выбрано: 0/0')).toHaveLength(1);
 
     expect(
       Boolean(mobileSrcInput.compareDocumentPosition(mobileDupBtn) & Node.DOCUMENT_POSITION_FOLLOWING),

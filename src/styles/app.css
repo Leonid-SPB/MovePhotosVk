@@ -319,6 +319,14 @@ body,
   height: 30px !important;
 }
 
+.mp-page-refresh-btn {
+  margin-left: 10px;
+}
+
+.mp-toolbar-group--compact .mp-page-refresh-btn {
+  margin-left: 12px;
+}
+
 .mp-photo-grid {
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(136px, 1fr));
@@ -574,6 +582,24 @@ body,
 .mp-dup-settings-modal.vkuiModalPage__hostDesktop {
   --vkui_internal_ModalPage--desktopMaxHeight: min(860px, calc(100vh - 48px));
   max-height: min(860px, calc(100vh - 48px), 100%);
+}
+
+/* Give Help modal 90% width and 90% height on desktop and wide mobile/tablet screens */
+.mp-help-modal.vkuiModalPage__hostDesktop {
+  --vkui_internal_ModalPage--desktopMaxWidth: 90%;
+  --vkui_internal_ModalPage--desktopMaxHeight: min(90vh, 860px);
+  width: 90%;
+  max-width: 90%;
+  height: min(90vh, 860px);
+  max-height: min(90vh, 860px, 100%);
+}
+
+.mp-help-modal .vkuiModalPage__documentDesktop {
+  height: 100%;
+}
+
+.mp-help-modal.vkuiModalPage__hostMobile {
+  max-width: 90%;
 }
 
 /* Center VKUI ModalPage dialogs on mobile instead of anchoring as bottom drawers */
@@ -955,11 +981,21 @@ body,
   color: var(--vkui--color_text_secondary, #6d7885);
 }
 
+.mp-dup-scope-line {
+  color: var(--vkui--color_text_subhead, #6d7885);
+}
+
+.mp-dup-scope-album {
+  font-weight: 700;
+  color: var(--vkui--color_text_primary, #000000);
+}
+
 .mp-rule-header-row {
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 8px;
+  margin-bottom: 8px;
 }
 
 .mp-rule-header-row > span {

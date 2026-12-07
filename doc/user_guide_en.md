@@ -111,7 +111,7 @@ Click the **magnifying glass** icon in the top-right corner of any thumbnail to 
    - *Shuffle randomly* — random order (with a **Reshuffle** button).
    - Toggle **Reverse order** to flip any sort direction. (For **Saved Photos**, Reverse order is enabled by default so your newest saved photos appear first.)
 3. Under **Filtering**, narrow results by keyword in photo description, upload date range, minimum likes, or minimum comments (and by a specific album when viewing duplicates).
-4. Click **Apply**. To clear all filters at once, open the dialog again and click **Reset filters**.
+4. Click **Apply**. To clear all filters and restore the default sort order at once, open the dialog again and click **Reset**.
 
 #### Saving the new order directly to VK
 

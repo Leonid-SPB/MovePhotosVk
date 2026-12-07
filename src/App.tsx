@@ -1493,7 +1493,7 @@ function AppContent({
                       className="mp-sticky-action-counter"
                       title={t('tooltipSelectedCounter')}
                     >
-                      {isMobileLayout ? t('selectedCounterShort') : t('selectedCounter')}:{' '}
+                      {t('selectedCounter')}:{' '}
                       {store.allSelected
                         ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
                         : isMobileLayout

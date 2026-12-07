@@ -173,6 +173,7 @@ export function PaginationBar({
       </IconButton>
 
       <Button
+        className="mp-page-refresh-btn"
         mode={dirtyPage ? 'primary' : 'secondary'}
         size="s"
         title={t('tooltipPageRefresh')}

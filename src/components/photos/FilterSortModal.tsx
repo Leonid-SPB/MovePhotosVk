@@ -110,6 +110,8 @@ export function FilterSortModal({
   };
 
   const handleResetFilters = () => {
+    setDraftSort('byOrder');
+    setDraftReverse(false);
     setDraftText('');
     setDraftDateFrom('');
     setDraftDateTo('');
@@ -117,8 +119,8 @@ export function FilterSortModal({
     setDraftMinComments('');
     setDraftDupAlbumId('');
     onApply({
-      sortRule: draftSort,
-      reverseOrder: draftReverse,
+      sortRule: 'byOrder',
+      reverseOrder: false,
       filters: { ...DEFAULT_FILTERS },
     });
     onClose();

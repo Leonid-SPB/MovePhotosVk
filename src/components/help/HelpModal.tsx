@@ -37,6 +37,7 @@ export function HelpModal({ id, onClose, onOpenLink }: HelpModalProps) {
   return (
     <ModalPage
       id={id}
+      className="mp-help-modal"
       dynamicContentHeight
       hideCloseButton
       onClose={onClose}

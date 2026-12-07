@@ -41,6 +41,9 @@ describe('TaskProgressCard', () => {
       </ConfigProvider>,
     );
 
+    expect(screen.getByText('Поиск дубликатов: Завершено')).toBeInTheDocument();
+    expect(screen.queryByText(/загрузка метаданных/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/135 \/ 135/)).not.toBeInTheDocument();
     expect(screen.getByText('Найдено групп дубликатов: 63 (135 фото)')).toBeInTheDocument();
     const closeButtons = screen.getAllByRole('button', { name: 'Закрыть' });
     expect(closeButtons).toHaveLength(1);
