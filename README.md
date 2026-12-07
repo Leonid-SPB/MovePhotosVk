@@ -14,7 +14,7 @@ Modern VK Mini App built with React 19, TypeScript, VKUI, and VK Bridge for orga
 * **Bilingual UI:** Russian and English interface with built-in Help modal and fullscreen Lightbox (`Space` to toggle selection, zoom, slideshow, original photo link).
 
 ### Links
-* **VK Mini App (4.0):** https://vk.ru/app54931713
+* **VK Mini App (4.0):** https://vk.ru/app54291183
 * **Legacy App (3.x, 650K installs):** https://vk.ru/movephotos3
 * **User Guide:** [Русский](doc/user_guide_ru.md) · [English](doc/user_guide_en.md)
 
@@ -25,7 +25,9 @@ npm run dev        # Local development with Mock VK Bridge
 npm run typecheck  # TypeScript strict checks
 npm run lint       # ESLint
 npm test           # Vitest unit & integration tests
-npm run build      # Production build to build/
+npm run build        # Production build to build/
+npm run deploy       # Deploy to VK hosting (dev version only by default)
+npm run deploy:prod  # Deploy to VK hosting (both dev and production)
 ```
 
 ### Preview

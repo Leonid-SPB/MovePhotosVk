@@ -7,7 +7,7 @@ import { useWorkspaceStore } from './store/useWorkspaceStore';
 
 const mockLaunchParams: LaunchParams = {
   vkUserId: 100001,
-  vkAppId: 54931713,
+  vkAppId: 54291183,
   vkPlatform: 'desktop_web',
   vkLanguage: 'ru',
   isFavorite: false,
@@ -159,7 +159,7 @@ describe('App Phase 4 & 5 workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Поделиться' }));
 
     await waitFor(() => {
-      expect(sharedLink).toBe('https://vk.ru/app54931713');
+      expect(sharedLink).toBe('https://vk.ru/app54291183');
     });
   });
 
@@ -253,7 +253,7 @@ describe('App Phase 4 & 5 workspace', () => {
     fireEvent.click(recommendBtn);
 
     await waitFor(() => {
-      expect(sharedLink).toBe('https://vk.ru/app54931713');
+      expect(sharedLink).toBe('https://vk.ru/app54291183');
     });
   });
 

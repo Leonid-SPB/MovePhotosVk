@@ -4,7 +4,7 @@
 |---|---|
 | **Application Name** | Перенос Фото 4.0 / Move Photos 4.0 |
 | **Platform** | VK Mini Apps (`vk.ru` Desktop Web, `m.vk.ru` Mobile Web, VK iOS / Android / iPad WebViews) |
-| **Target VK App ID** | `54931713` ([https://vk.ru/app54931713](https://vk.ru/app54931713)) |
+| **Target VK App ID** | `54291183` ([https://vk.ru/app54291183](https://vk.ru/app54291183), in-place upgrade of 3.8; developed on staging `54931713`) |
 | **Legacy Reference App** | Перенос Фото 3.8 (`app_id: 54291183`, archived in `source/`) |
 | **Baseline Reference** | [baseline_features.md](./baseline_features.md) |
 | **Target Stack** | React 18+, TypeScript (strict), `@vkontakte/vkui`, `@vkontakte/vk-bridge`, Vite, Vitest |
@@ -35,7 +35,7 @@ MovePhotosVk 4.0 is a ground-up refactoring of MovePhotosVk 3.8 that preserves f
 ### FR-01: App Launch, Authentication & Platform Lifecycle
 - **FR-01.1 (Launch params):** Parse and validate VK launch query parameters (`vk_user_id`, `vk_platform`, `vk_language`, `vk_app_id`) safely without regex/HTML injection.
 - **FR-01.2 (VK Bridge init):** Call `VKWebAppInit` on startup and subscribe to `VKWebAppUpdateConfig` for theme (`appearance`), scheme, viewport, and safe-area updates.
-- **FR-01.3 (Authorization):** Request user access token via `VKWebAppGetAuthToken` with `app_id: 54931713` and `scope: "photos,groups"`.
+- **FR-01.3 (Authorization):** Request user access token via `VKWebAppGetAuthToken` with `app_id: 54291183` and `scope: "photos,groups"`.
   - Drop unused legacy `status` scope.
   - If the user denies optional `groups` scope or VK rejects combined scope, retry with `scope: "photos"` and gracefully disable community selection with an explanatory banner.
 - **FR-01.4 (Token expiry recovery):** If VK API returns error code `5` (invalid/expired token) mid-session or mid-task, automatically pause any active task, prompt re-authorization via `VKWebAppGetAuthToken`, and allow resuming without data loss.
@@ -189,7 +189,7 @@ MovePhotosVk 4.0 is a ground-up refactoring of MovePhotosVk 3.8 that preserves f
   - In-app **Help Modal / Sheet** covering Move, Community Albums, Sorting/Reordering, Duplicate Search, Export, and Undo limitations (replacing external broken wiki dependency while keeping link to official support community `https://vk.ru/club45558877`).
 - **FR-11.3 (VK Bridge native actions):**
   - Remove legacy `openapi.js` Like widget.
-  - Offer native VK Bridge actions in menu/footer: **Add to Favorites** (`VKWebAppAddToFavorites`), **Recommend App** (`VKWebAppRecommend`), and **Share** (`VKWebAppShare` linking to `https://vk.ru/app54931713`).
+  - Offer native VK Bridge actions in menu/footer: **Add to Favorites** (`VKWebAppAddToFavorites`), **Recommend App** (`VKWebAppRecommend`), and **Share** (`VKWebAppShare` linking to `https://vk.ru/app54291183`).
 
 ---
 
@@ -255,14 +255,14 @@ MovePhotosVk/
 ├── index.html                             # Vite entry point (builds to build/index.html)
 ├── vite.config.ts                         # Vite build -> build/, Web Worker bundling, Vitest config
 ├── tsconfig.json                          # strict: true, ES2022 + DOM + WebWorker
-├── vk-hosting-config.json                 # Updated in Phase 1 to app_id: 54931713, index.html
+├── vk-hosting-config.json                 # Updated to app_id: 54291183, index.html
 ├── package.json                           # Upgraded @vkontakte/vk-miniapps-deploy & vk-bridge
 ├── package-lock.json                      # Regenerated cleanly in Phase 1
 └── src/
     ├── main.tsx                           # VKWebAppInit, ConfigProvider, AdaptivityProvider, AppRoot
     ├── App.tsx                            # Root SplitLayout / Views / Modals / Task Banner
     ├── config/
-    │   └── constants.ts                   # APP_ID=54931713, API_VERSION='5.199', limits, service album IDs
+    │   └── constants.ts                   # APP_ID=54291183, API_VERSION='5.199', limits, service album IDs
     ├── i18n/
     │   ├── index.ts                       # Typed t() helper + vk_language detection
     │   ├── ru.ts
@@ -548,7 +548,7 @@ stateDiagram-v2
 | `react`, `react-dom`, `typescript` | Core SPA framework & type safety | Vanilla ES5 + jQuery |
 | `@vkontakte/vkui`, `@vkontakte/icons` | Native adaptive VK UI components, themes, modals, spinners | jQuery UI + `spin.js` + custom CSS |
 | `@vkontakte/vk-bridge` (upgraded) | VK Mini Apps bridge (bundled locally, no CDN) | `unpkg.com` script + `openapi.js` |
-| `@vkontakte/vk-miniapps-deploy` (upgraded) | Static deployment to `app_id: 54931713` | Legacy `^1.0.1` + `scripts/build.sh` |
+| `@vkontakte/vk-miniapps-deploy` (upgraded) | Static deployment to `app_id: 54291183` | Legacy `^1.0.1` + `scripts/build.sh` |
 | `zustand` | Lightweight, modular state management | Global `AMApi` mutable singleton |
 | `zod` | Runtime VK API response & batch validation | Unchecked property access |
 | `idb` | Promise-based IndexedDB wrapper (checkpoints & undo) | *(New capability)* |
@@ -563,7 +563,7 @@ stateDiagram-v2
 ### 10.1 Implementation Phases
 1. **Phase 1 — Scaffolding & Deployment Upgrade:**
    - Initialize Vite + React + TypeScript + VKUI + Vitest + ESLint in `src/` (keeping `source/` intact).
-   - Upgrade `@vkontakte/vk-miniapps-deploy` and `@vkontakte/vk-bridge`, regenerate `package-lock.json`, and configure `vk-hosting-config.json` for **"Перенос Фото 4.0"** (`app_id: 54931713`, `index.html`).
+   - Upgrade `@vkontakte/vk-miniapps-deploy` and `@vkontakte/vk-bridge`, regenerate `package-lock.json`, and configure `vk-hosting-config.json` for **"Перенос Фото 4.0"** (`app_id: 54291183`, `index.html`).
    - Add RU/EN `i18n` setup and a local-dev Mock VK Bridge harness.
 2. **Phase 2 — VK Platform Adapter & Reliable API Layer:**
    - Implement `RateLimiter`, `vkClient` (timeout/retry/dedup/error classification), Zod `validators`, `vkScripts`, and typed `endpoints`.
@@ -578,7 +578,7 @@ stateDiagram-v2
 6. **Phase 6 — Duplicate Search & Adaptive Export:**
    - Wire Web Worker perceptual hashing, similarity slider, Union-Find cluster merge, Smart Auto-Select rules, Duplicates grouped UI, and `fflate` ZIP Export + HTML/WebView fallback.
 7. **Phase 7 — Polish, QA & Production Deploy to VK App 4.0:**
-   - Built-in Welcome & Help modals, VK Bridge native Favorite/Recommend/Share actions, full cross-platform QA (`desktop_web`, `mobile_web`, iOS/Android VK WebViews), network chaos testing, and production deploy to **https://vk.ru/app54931713**.
+   - Built-in Welcome & Help modals, VK Bridge native Favorite/Recommend/Share actions, full cross-platform QA (`desktop_web`, `mobile_web`, iOS/Android VK WebViews), network chaos testing, and production deploy to **https://vk.ru/app54291183**.
 
 ### 10.2 Baseline Traceability Matrix
 
@@ -616,7 +616,7 @@ stateDiagram-v2
 - `npm test` — `vitest run` covering rate limiter, retry/dedup, Zod validators, task state machine, IndexedDB checkpoints, Undo stack, perceptual hashing, Hamming clustering, filtering/sorting, and pagination.
 - `npm run build` — production Vite build to `build/` verified against `vk-hosting-config.json`.
 
-### 11.2 Manual QA Matrix (Target: `https://vk.ru/app54931713`)
+### 11.2 Manual QA Matrix (Target: `https://vk.ru/app54291183`)
 1. **Environments:** VK Desktop Web, Mobile Web (`m.vk.ru`), VK Android WebView, VK iOS WebView (both light & dark themes, RU & EN locales).
 2. **Unstable network:** Slow 3G throttling, mid-task Offline → Online switch, simulated timed-out/malformed responses verifying zero duplicate moves and automatic recovery.
 3. **Background & suspension:** Run 500+ photo move and duplicate scan in a background desktop tab for 2+ minutes verifying full throughput; reload mid-task to verify IndexedDB Resume banner and Undo restoration.

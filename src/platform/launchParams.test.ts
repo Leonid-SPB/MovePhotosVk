@@ -5,11 +5,11 @@ import { computeDesktopIframeHeight } from './vkBridge';
 describe('parseLaunchParams', () => {
   it('parses valid VK launch parameters safely', () => {
     const params = parseLaunchParams(
-      '?vk_user_id=105876&vk_app_id=54931713&vk_platform=desktop_web&vk_language=ru&vk_is_favorite=1',
+      '?vk_user_id=105876&vk_app_id=54291183&vk_platform=desktop_web&vk_language=ru&vk_is_favorite=1',
     );
     expect(params).toEqual({
       vkUserId: 105876,
-      vkAppId: 54931713,
+      vkAppId: 54291183,
       vkPlatform: 'desktop_web',
       vkLanguage: 'ru',
       isFavorite: true,

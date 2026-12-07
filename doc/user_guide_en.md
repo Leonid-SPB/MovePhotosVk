@@ -1,6 +1,6 @@
 # User Guide — Move Photos 4.0
 
-> **VK Mini App:** [vk.ru/app54931713](https://vk.ru/app54931713)  
+> **VK Mini App:** [vk.ru/app54291183](https://vk.ru/app54291183)  
 > **Support Community:** [vk.ru/club45558877](https://vk.ru/club45558877)  
 > **Русская версия:** [Руководство пользователя (RU)](./user_guide_ru.md)
 
@@ -41,7 +41,7 @@
 
 ## Getting Started
 
-1. Open **[Move Photos 4.0](https://vk.ru/app54931713)** on VK.
+1. Open **[Move Photos 4.0](https://vk.ru/app54291183)** on VK.
 2. Grant access to your photos (and communities, if you plan to organize community albums).
 3. Click **Add to Favorites** on the welcome screen or at the bottom of the app so you can launch Move Photos 4.0 in one tap next time.
 

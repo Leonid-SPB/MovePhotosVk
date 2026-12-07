@@ -6,7 +6,7 @@ describe('createMockVkBridge', () => {
     const bridge = createMockVkBridge(100001);
     await bridge.init();
 
-    const auth = await bridge.getAuthToken(54931713, 'photos,groups');
+    const auth = await bridge.getAuthToken(54291183, 'photos,groups');
     expect(auth.accessToken).toBeTruthy();
 
     const baseParams = { access_token: auth.accessToken, v: '5.199' };
