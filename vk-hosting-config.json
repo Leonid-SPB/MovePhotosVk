@@ -1,0 +1,9 @@
+{
+  "static_path": "build",
+  "app_id": 54291183,
+  "endpoints": {
+    "mobile": "index.html",
+    "web": "index.html",
+    "mvk": "index.html"
+  }
+}

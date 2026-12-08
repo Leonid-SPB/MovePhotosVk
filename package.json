@@ -1,0 +1,49 @@
+{
+  "name": "move-photos-vk",
+  "version": "4.0.0",
+  "private": true,
+  "type": "module",
+  "homepage": ".",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc -b --noEmit",
+    "lint": "eslint .",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "predeploy": "npm run build",
+    "deploy": "MINI_APPS_ENVIRONMENT=dev vk-miniapps-deploy",
+    "deploy:prod": "npm run build && vk-miniapps-deploy"
+  },
+  "dependencies": {
+    "@vkontakte/icons": "^3.82.0",
+    "@vkontakte/vk-bridge": "^3.0.2",
+    "@vkontakte/vkui": "^8.5.2",
+    "fflate": "^0.8.2",
+    "idb": "^8.0.3",
+    "react": "^19.0.0",
+    "react-dom": "^19.0.0",
+    "yet-another-react-lightbox": "^3.33.1",
+    "zod": "^3.24.2",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@eslint/js": "^9.22.0",
+    "@testing-library/jest-dom": "^6.6.3",
+    "@testing-library/react": "^16.2.0",
+    "@types/react": "^19.0.0",
+    "@types/react-dom": "^19.0.0",
+    "@vitejs/plugin-react": "^4.3.4",
+    "@vkontakte/vk-miniapps-deploy": "^1.0.4",
+    "eslint": "^9.22.0",
+    "eslint-plugin-react-hooks": "^5.2.0",
+    "eslint-plugin-react-refresh": "^0.4.19",
+    "globals": "^16.0.0",
+    "jsdom": "^26.0.0",
+    "typescript": "^5.8.2",
+    "typescript-eslint": "^8.26.1",
+    "vite": "^6.2.2",
+    "vitest": "^3.0.9"
+  }
+}
