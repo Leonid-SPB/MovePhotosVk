@@ -107,4 +107,51 @@ describe('PhotoCard preview fallback', () => {
 
     vi.useRealTimers();
   });
+
+  it('omits tooltip when photo has no description and caps long descriptions to 200 chars', () => {
+    const emptyPhoto = { ...makePhoto([]), text: '   ' };
+    const { rerender } = render(
+      <I18nProvider initialLanguage="ru">
+        <PhotoCard
+          photo={emptyPhoto}
+          index={0}
+          selected={false}
+          locked={false}
+          onToggleSelect={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole('checkbox')).not.toHaveAttribute('title');
+
+    const shortPhoto = { ...makePhoto([]), text: '  Sunset over the mountains  ' };
+    rerender(
+      <I18nProvider initialLanguage="ru">
+        <PhotoCard
+          photo={shortPhoto}
+          index={0}
+          selected={false}
+          locked={false}
+          onToggleSelect={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+    expect(screen.getByRole('checkbox')).toHaveAttribute('title', 'Sunset over the mountains');
+
+    const longPhoto = { ...makePhoto([]), text: 'A'.repeat(260) };
+    rerender(
+      <I18nProvider initialLanguage="ru">
+        <PhotoCard
+          photo={longPhoto}
+          index={0}
+          selected={false}
+          locked={false}
+          onToggleSelect={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+    const title = screen.getByRole('checkbox').getAttribute('title') ?? '';
+    expect(title.length).toBe(200);
+    expect(title.endsWith('…')).toBe(true);
+  });
 });

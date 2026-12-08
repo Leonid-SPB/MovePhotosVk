@@ -117,7 +117,6 @@ export const en: Record<TranslationKey, string> = {
   zoomPhotoLabel: 'Zoom photo',
   selectPhotoLabel: 'Select photo',
   photoPreviewUnavailable: 'Image unavailable',
-  photoCardHint: 'Click to select photo, Shift+click to select a range',
 
   // Lightbox
   lightboxSelect: 'Select',

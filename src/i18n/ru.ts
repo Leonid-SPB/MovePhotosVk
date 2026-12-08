@@ -115,7 +115,6 @@ export const ru = {
   zoomPhotoLabel: 'Увеличить фото',
   selectPhotoLabel: 'Выбрать фото',
   photoPreviewUnavailable: 'Изображение недоступно',
-  photoCardHint: 'Клик — выбрать фото, Shift+клик — выделить диапазон',
 
   // Lightbox
   lightboxSelect: 'Выбрать',

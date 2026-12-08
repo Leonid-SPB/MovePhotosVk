@@ -6,6 +6,7 @@ import { useI18n } from '../../i18n';
 
 const LONG_PRESS_MS = 450;
 const LONG_PRESS_MOVE_TOLERANCE_PX = 10;
+const MAX_TOOLTIP_LENGTH = 200;
 
 interface PhotoCardProps {
   photo: VkPhoto;
@@ -57,8 +58,12 @@ export const PhotoCard = memo(function PhotoCard({
   const candidateUrls = useMemo(() => getThumbnailCandidateUrls(photo), [photo]);
   const currentSrc = candidateUrls[candidateIdx];
 
-  const captionSnippet = photo.text ? photo.text.slice(0, 120) : undefined;
-  const tooltip = captionSnippet ?? t('photoCardHint');
+  const trimmedCaption = photo.text.trim();
+  const captionSnippet = trimmedCaption
+    ? trimmedCaption.length > MAX_TOOLTIP_LENGTH
+      ? `${trimmedCaption.slice(0, MAX_TOOLTIP_LENGTH - 1).trimEnd()}…`
+      : trimmedCaption
+    : undefined;
 
   return (
     <div
@@ -68,7 +73,7 @@ export const PhotoCard = memo(function PhotoCard({
       aria-label={`${t('selectPhotoLabel')} #${photo.id}`}
       tabIndex={0}
       data-photo-id={photo.id}
-      title={tooltip}
+      title={captionSnippet}
       className={[
         'mp-photo-card',
         selected ? 'mp-photo-card--selected' : '',
