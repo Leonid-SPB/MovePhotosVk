@@ -296,7 +296,7 @@
       Открыть «Перенос Фото 4.0»
     </a>
 
-    <section class="links-section" aria-label="Ссылки">
+    <section class="links-section" aria-label="Ссылка">
       <div class="link-block">
         <label for="appUrlInput" id="appUrlLabel">Ссылка на новое приложение (если кнопка не открывается, скопируйте вручную):</label>
         <div class="copy-row">
@@ -311,35 +311,59 @@
           <button type="button" class="copy-btn" data-copy-target="appUrlInput">Скопировать</button>
         </div>
       </div>
-
-      <div class="link-block">
-        <label for="groupUrlInput" id="groupUrlLabel">
-          Группа поддержки —
-          <a class="inline-link" href="https://vk.ru/club45558877" target="_top" rel="noopener noreferrer" id="groupLinkText">vk.ru/club45558877</a>:
-        </label>
-        <div class="copy-row">
-          <input
-            id="groupUrlInput"
-            class="url-input"
-            type="text"
-            readonly
-            value="https://vk.ru/club45558877"
-            aria-label="https://vk.ru/club45558877"
-          />
-          <button type="button" class="copy-btn" data-copy-target="groupUrlInput">Скопировать</button>
-        </div>
-      </div>
     </section>
 
     <p class="footer-note" id="footerNote">Приятной работы!</p>
   </main>
 
+  <script>(()=>{"use strict";let e;var t={};let p="u">typeof window,n=!!(p&&window.AndroidBridge),o=!!(p&&window.webkit?.messageHandlers?.VKWebAppClose),r=!!(p&&window.ReactNativeWebView&&"function"==typeof window.ReactNativeWebView.postMessage),i=p&&!n&&!o,a=i&&/(^\?|&)vk_platform=mobile_web(&|$)/.test(location.search),s=i?"message":"VKWebAppEvent",d=["VKWebAppInit","VKWebAppGetCommunityAuthToken","VKWebAppAddToCommunity","VKWebAppAddToHomeScreenInfo","VKWebAppClose","VKWebAppCopyText","VKWebAppCreateHash","VKWebAppGetUserInfo","VKWebAppSetLocation","VKWebAppSendToClient","VKWebAppGetClientVersion","VKWebAppGetPhoneNumber","VKWebAppGetEmail","VKWebAppGetGroupInfo","VKWebAppGetGeodata","VKWebAppGetCommunityToken","VKWebAppGetConfig","VKWebAppGetLaunchParams","VKWebAppSetTitle","VKWebAppGetAuthToken","VKWebAppCallAPIMethod","VKWebAppJoinGroup","VKWebAppLeaveGroup","VKWebAppAllowMessagesFromGroup","VKWebAppDenyNotifications","VKWebAppAllowNotifications","VKWebAppOpenPayForm","VKWebAppOpenApp","VKWebAppShare","VKWebAppShowWallPostBox","VKWebAppScroll","VKWebAppShowOrderBox","VKWebAppShowLeaderBoardBox","VKWebAppShowInviteBox","VKWebAppShowRequestBox","VKWebAppAddToFavorites","VKWebAppShowStoryBox","VKWebAppStorageGet","VKWebAppStorageGetKeys","VKWebAppStorageSet","VKWebAppFlashGetInfo","VKWebAppSubscribeStoryApp","VKWebAppOpenWallPost","VKWebAppCheckAllowedScopes","VKWebAppCheckBannerAd","VKWebAppHideBannerAd","VKWebAppShowBannerAd","VKWebAppCheckNativeAds","VKWebAppShowNativeAds","VKWebAppRetargetingPixel","VKWebAppConversionHit","VKWebAppShowSubscriptionBox","VKWebAppCheckSurvey","VKWebAppShowSurvey","VKWebAppScrollTop","VKWebAppScrollTopStart","VKWebAppScrollTopStop","VKWebAppShowSlidesSheet","VKWebAppTranslate","VKWebAppRecommend","VKWebAppAddToProfile","VKWebAppGetFriends",...i&&!a?["VKWebAppResizeWindow","VKWebAppAddToMenu","VKWebAppShowInstallPushBox","VKWebAppShowCommunityWidgetPreviewBox","VKWebAppCallStart","VKWebAppCallJoin","VKWebAppCallGetStatus"]:["VKWebAppShowImages"]],A=p?window.AndroidBridge:void 0,b=o?window.webkit.messageHandlers:void 0,l=i?parent:void 0,u=function(t){var p;let a,u,W,V,K=[],c=Math.random().toString(36).substring(2,5);function w(e){K.push(e)}function S(e){return n?!!(A&&"function"==typeof A[e]):o?!!(b?.[e]&&"function"==typeof b[e].postMessage):!!i&&d.includes(e)}function f(){return o||n}function h(){return i&&window.parent!==window}function g(){return f()||h()}function v(e){if(o||n)return[...K].map(t=>t.call(null,e));let t=e?.data;if(!i||!t)return;if(r&&"string"==typeof t)try{t=JSON.parse(t)}catch{}let{type:p,data:s,frameId:d}=t;if(p){if("VKWebAppSettings"===p){a=d;return}[...K].map(e=>e({detail:{type:p,data:s}}))}}r&&/(android)/i.test(navigator.userAgent)?document.addEventListener(s,v):"u">typeof window&&"addEventListener"in window&&window.addEventListener(s,v);let y=(p=function(e,p){A?.[e]?A[e](JSON.stringify(p)):b?.[e]&&"function"==typeof b[e].postMessage?b[e].postMessage?.(p):r?window.ReactNativeWebView.postMessage(JSON.stringify({handler:e,params:p})):l&&"function"==typeof l.postMessage&&l.postMessage({handler:e,params:p,type:"vk-connect",webFrameId:a,connectVersion:t},"*")},u={current:0,next(){return++this.current}},W={},V={add(e,t){let p=null!=t?t:`${u.next()}_${c}`;return W[p]=e,p},resolve(e,t,p){let n=W[e];n&&(p(t)?n.resolve(t):n.reject(t),W[e]=null)}},w(e=>{if(e.detail?.data&&"object"==typeof e.detail.data&&"request_id"in e.detail.data){let{request_id:t,...p}=e.detail.data;t&&V.resolve(t,p,e=>!("error_type"in e))}}),function(e,t={}){return new Promise((n,o)=>{let r=V.add({resolve:n,reject:o},t.request_id);p(e,{...t,request_id:r})})});async function m(t){if(n||o)return S(t);if(e)return e.has(t);try{let t=await y("SetSupportedHandlers");e=new Set(t.supportedHandlers)}catch(t){e=new Set(["VKWebAppInit"])}return e.has(t)}return w(t=>{t.detail&&"SetSupportedHandlers"===t.detail.type&&(e=new Set(t.detail.data.supportedHandlers))}),{send:y,sendPromise:y,subscribe:w,unsubscribe:function(e){let t=K.indexOf(e);t>-1&&K.splice(t,1)},supports:function(e){return console.warn("bridge.supports method is deprecated. Use bridge.supportsAsync instead."),S(e)},supportsAsync:m,isWebView:f,isIframe:h,isEmbedded:g,isStandalone:function(){return!g()}}}("3.0.2");window.vkBridge=window.vkConnect=u;var W=window;for(var V in t)W[V]=t[V];t.__esModule&&Object.defineProperty(W,"__esModule",{value:!0})})();</script>
   <script>
     (function () {
-      // Notify VK host container if loaded inside a VK Mini App iframe
+      // 1. VK Mini Apps initialization (Web iframe + Android/iOS WebViews)
+      try {
+        if (window.vkBridge && typeof window.vkBridge.send === "function") {
+          if (typeof window.vkBridge.subscribe === "function") {
+            window.vkBridge.subscribe(function (e) {
+              var detail = e && e.detail;
+              if (detail && detail.type === "VKWebAppUpdateConfig" && detail.data && detail.data.appearance) {
+                var app = detail.data.appearance;
+                if (app === "dark" || app === "light") {
+                  document.documentElement.setAttribute("data-theme", app);
+                }
+              }
+            });
+          }
+          window.vkBridge.send("VKWebAppInit").catch(function () {});
+          if (window.parent && window.parent !== window) {
+            window.vkBridge.send("VKWebAppResizeWindow", { width: 800, height: 640 }).catch(function () {});
+          }
+        }
+      } catch (_) {}
+
+      // 2. Classic legacy VK IFrame App initialization (xd_connection.js -> VK.init)
       try {
         if (window.parent && window.parent !== window) {
-          window.parent.postMessage({ handler: "VKWebAppInit", params: {} }, "*");
+          var xd = document.createElement("script");
+          xd.src = "https://vk.ru/js/api/xd_connection.js?2";
+          xd.async = true;
+          xd.onload = function () {
+            try {
+              if (window.VK && typeof window.VK.init === "function") {
+                window.VK.init(
+                  function () {
+                    try {
+                      if (typeof window.VK.callMethod === "function") {
+                        window.VK.callMethod("resizeWindow", 800, 640);
+                      }
+                    } catch (_) {}
+                  },
+                  function () {},
+                  "5.131"
+                );
+              }
+            } catch (_) {}
+          };
+          document.head.appendChild(xd);
         }
       } catch (_) {}
 
@@ -349,9 +373,10 @@
         document.documentElement.setAttribute("data-theme", appearance);
       }
 
-      var vkLang = (params.get("vk_language") || "").toLowerCase();
-      var navLang = (navigator.language || "").toLowerCase();
-      var isEnglish = vkLang ? vkLang !== "ru" && vkLang !== "be" && vkLang !== "uk" && vkLang !== "kk" : navLang.indexOf("en") === 0;
+      var vkLang = (params.get("vk_language") || "").trim().toLowerCase().split(/[-_]/)[0];
+      var legacyLang = (params.get("language") || "").trim();
+      var ruLike = { ru: 1, be: 1, uk: 1, kz: 1, kk: 1 };
+      var isEnglish = vkLang ? !ruLike[vkLang] : legacyLang === "3";
 
       var copyLabel = isEnglish ? "Copy" : "Скопировать";
       var copiedLabel = isEnglish ? "Copied!" : "Скопировано!";
@@ -367,8 +392,6 @@
           "works on desktop and mobile with duplicate search, sorting, album export, and one-click undo.";
         document.getElementById("openBtn").textContent = "Open Move Photos 4.0";
         document.getElementById("appUrlLabel").textContent = "New app link (copy if the button does not open):";
-        document.getElementById("groupUrlLabel").innerHTML =
-          "Support community — <a class=\"inline-link\" href=\"https://vk.ru/club45558877\" target=\"_top\" rel=\"noopener noreferrer\">vk.ru/club45558877</a>:";
         document.getElementById("footerNote").textContent = "Thank you for using Move Photos!";
         document.querySelectorAll(".copy-btn").forEach(function (btn) {
           btn.textContent = copyLabel;
