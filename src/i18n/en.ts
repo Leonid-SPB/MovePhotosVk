@@ -53,6 +53,20 @@ export const en: Record<TranslationKey, string> = {
   actionExport: 'Save',
   actionSelectDst: 'Select destination album',
   actionSelectDstShort: 'Select target album',
+  actionChooseDst: 'Choose target…',
+
+  // Destination Picker Modal
+  dstPickerTitle: 'Destination Album',
+  dstPickerUnselected: 'Not selected',
+  dstPickerSearchLabel: 'Search albums',
+  dstPickerSearchPlaceholder: 'Search album by name...',
+  dstPickerRecentLabel: 'Recent albums',
+  dstPickerAllAlbumsLabel: 'All albums',
+  dstPickerEmptySearch: 'No matching albums found',
+  dstPickerCurrentReorderBadge: 'Current · Reorder',
+  dstPickerCurrentSourceBadge: 'Current album',
+  dstPickerOverflowBadge: 'Exceeds 10,000 limit',
+  dstPickerTriggerAria: 'Choose destination album',
 
   // Create Album Modal
   createAlbumTitle: 'Create Album',
@@ -258,6 +272,7 @@ export const en: Record<TranslationKey, string> = {
   actionShare: 'Share',
   actionSupport: 'Support Community',
   scrollTopBtn: 'Top',
+  scrollBackBtn: 'Return',
   recommendUnavailableNote: 'Native recommendations are unavailable on this platform. You can share the app link using the Share button.',
   footerCopy: 'Move Photos 4.0',
 
@@ -285,10 +300,12 @@ export const en: Record<TranslationKey, string> = {
   tooltipShare: 'Share a link to this mini-app on VK',
   tooltipSupport: 'Open the official support community on VK',
   tooltipScrollTop: 'Scroll back up to album selection',
+  tooltipScrollBack: 'Return to previous scroll position',
   tooltipActionMove: 'Move selected photos to the destination album',
   tooltipActionReorder: 'Save the new sort order to your VK album',
   tooltipActionExport: 'Download selected photos (ZIP archive or HTML gallery)',
   tooltipActionSelectDst: 'Choose a destination album in "To"',
+  tooltipActionChooseDst: 'Choose a destination album for the selected photos',
   tooltipTaskPause: 'Pause the running task',
   tooltipTaskResume: 'Resume the paused task',
   tooltipTaskAbort: 'Abort the current task (completed items remain saved)',

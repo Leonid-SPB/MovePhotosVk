@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from './App';
 import { createMockVkBridge } from './platform/mockBridge';
 import type { LaunchParams } from './platform/launchParams';
+import { resetRecentDestinationsMemory } from './storage/recentDestinations';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
 
 const mockLaunchParams: LaunchParams = {
@@ -25,6 +26,7 @@ async function selectCustomOption(label: string, optionText: RegExp | string) {
 describe('App Phase 4 & 5 workspace', () => {
   beforeEach(() => {
     localStorage.clear();
+    resetRecentDestinationsMemory();
     useWorkspaceStore.getState().resetStore();
   });
 
@@ -127,7 +129,10 @@ describe('App Phase 4 & 5 workspace', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Создать альбом' }));
 
     await waitFor(() => {
-      expect(screen.getByText(/New Sorted Album/)).toBeInTheDocument();
+      expect(screen.getByLabelText('Куда')).toHaveValue('New Sorted Album (0)');
+      expect(screen.getByRole('button', { name: 'Выбрать альбом назначения' })).toHaveTextContent(
+        /New Sorted Album \(0\)/,
+      );
     });
   });
 
@@ -631,16 +636,91 @@ describe('App Phase 4 & 5 workspace', () => {
     expect(scrollTopBtn).toBeInTheDocument();
 
     let scrolledToTop = false;
+    let scrolledBackTarget: number | null = null;
     window.scrollTo = ((opts?: ScrollToOptions | number) => {
-      if (typeof opts === 'object' && opts?.top === 0) scrolledToTop = true;
-      if (opts === 0) scrolledToTop = true;
+      if (typeof opts === 'object') {
+        if (opts?.top === 0) scrolledToTop = true;
+        else if (typeof opts?.top === 'number') scrolledBackTarget = opts.top;
+      } else if (opts === 0) {
+        scrolledToTop = true;
+      } else if (typeof opts === 'number') {
+        scrolledBackTarget = opts;
+      }
     }) as typeof window.scrollTo;
 
     fireEvent.click(scrollTopBtn);
     expect(scrolledToTop).toBe(true);
 
-    // Reset window.scrollY
+    // Reaching top shows the "Return" button to jump back to the bookmarked scroll position
     Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
+    fireEvent.scroll(window);
+
+    const scrollBackBtn = await screen.findByRole('button', {
+      name: 'Вернуться к месту просмотра фотографий',
+    });
+    expect(scrollBackBtn).toBeInTheDocument();
+
+    fireEvent.click(scrollBackBtn);
+    expect(scrolledBackTarget).toBe(400);
+  });
+
+  it('supports action-first destination picking from bottom bar (Option A), recent destinations, and bottom-docked progress', async () => {
+    const bridge = createMockVkBridge(100001);
+    const { container } = render(
+      <App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />,
+    );
+
+    await selectCustomOption('Откуда', /Travel 2025/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(18);
+    });
+
+    // Before selecting photos or destination, primary action is disabled and bottom destination button shows "Не выбран"
+    expect(screen.getByRole('button', { name: 'Выберите альбом назначения' })).toBeDisabled();
+    const bottomDstBtn = screen.getByRole('button', { name: 'Выбрать альбом назначения' });
+    expect(bottomDstBtn).toHaveTextContent(/Не выбран/);
+
+    // Select 2 photos without choosing a destination first
+    const cards = screen.getAllByRole('checkbox');
+    fireEvent.click(cards[0]!);
+    fireEvent.click(cards[1]!);
+
+    // Primary button switches to enabled "Выбрать куда…"
+    const chooseDstBtn = screen.getByRole('button', { name: 'Выбрать куда…' });
+    expect(chooseDstBtn).not.toBeDisabled();
+    fireEvent.click(chooseDstBtn);
+
+    // DestinationPickerModal opens; pick Archive -> selects destination & closes modal without auto-moving
+    expect(await screen.findByText('Альбом назначения')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('option', { name: /Archive/ }));
+
+    await waitFor(() => {
+      expect(screen.queryByText('Альбом назначения')).not.toBeInTheDocument();
+    });
+    expect(screen.getByLabelText('Куда')).toHaveValue('Archive (5)');
+    expect(screen.getByRole('button', { name: 'Выбрать альбом назначения' })).toHaveTextContent(
+      /Archive \(5\)/,
+    );
+    // Photos were not auto-moved yet (Option A)
+    expect(screen.getAllByRole('checkbox').length).toBe(18);
+
+    // Now click Move -> executes move, shows progress in bottom dock, and records Archive in recent destinations
+    fireEvent.click(screen.getByRole('button', { name: 'Переместить' }));
+
+    await waitFor(
+      () => {
+        expect(screen.getAllByRole('checkbox').length).toBe(16);
+        expect(container.querySelector('.mp-bottom-dock-stack .mp-task-progress-docked')).not.toBeNull();
+        expect(screen.getByText(/Завершено/)).toBeInTheDocument();
+        expect(screen.getByRole('button', { name: 'Выбрать альбом назначения' })).not.toBeDisabled();
+      },
+      { timeout: 4000 },
+    );
+
+    // Reopening destination picker from bottom bar shows Archive in Recent albums
+    fireEvent.click(screen.getByRole('button', { name: 'Выбрать альбом назначения' }));
+    expect(await screen.findByText('Недавние альбомы')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Archive.*\(7\)/ })).toBeInTheDocument();
   });
 
   it('dismisses the mobile long-press range selection hint and remembers it in localStorage', async () => {
@@ -669,4 +749,117 @@ describe('App Phase 4 & 5 workspace', () => {
       screen.queryByText('Удерживайте нажатие на фото, чтобы выделить диапазон'),
     ).not.toBeInTheDocument();
   });
+
+  it('keeps top controls anchored and preserves gallery height on Next/Prev page navigation', async () => {
+    const base = createMockVkBridge(100001);
+    const makeFakePhoto = (id: number) => ({
+      id,
+      album_id: 101,
+      owner_id: 100001,
+      date: 1700000000 + id,
+      text: `Photo ${id}`,
+      sizes: [{ type: 'm', url: `https://example.com/${id}.jpg`, width: 320, height: 240 }],
+      likes: { count: 1 },
+      comments: { count: 0 },
+      reposts: { count: 0 },
+    });
+
+    const bridge = {
+      ...base,
+      async callApiMethod(method: string, params: Record<string, string | number>) {
+        if (method === 'photos.get' && Number(params.album_id) === 101) {
+          const offset = Number(params.offset ?? 0);
+          const count = Number(params.count ?? 200);
+          const total = 510;
+          const remaining = Math.max(0, total - offset);
+          const sliceLen = Math.min(count, remaining);
+          return {
+            count: total,
+            items: Array.from({ length: sliceLen }, (_, idx) => makeFakePhoto(5000 + offset + idx)),
+          };
+        }
+        return base.callApiMethod(
+          method,
+          params as Parameters<typeof base.callApiMethod>[1],
+        );
+      },
+    };
+
+    const { container } = render(
+      <App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />,
+    );
+
+    await selectCustomOption('Откуда', /Travel 2025/);
+    await waitFor(
+      () => {
+        expect(screen.getByRole('combobox', { name: 'Страница' })).toHaveValue('1 / 2');
+      },
+      { timeout: 5000 },
+    );
+
+    // Multi-page albums apply viewport-fill min-height so clearing thumbnails never collapses layout
+    const galleryBody = container.querySelector('.mp-gallery-body');
+    expect(galleryBody).toHaveClass('mp-gallery-body--viewport-fill');
+
+    const anchor = container.querySelector('.mp-gallery-top-anchor') as HTMLElement;
+    expect(anchor).not.toBeNull();
+
+    // Simulate scrolled down to y = 1200 where galleryTop = 300 (anchor.top = -900)
+    Object.defineProperty(window, 'scrollY', { value: 1200, writable: true, configurable: true });
+    anchor.getBoundingClientRect = () =>
+      ({
+        top: -900,
+        bottom: -900,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: -900,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    const scrollCalls: Array<ScrollToOptions | number> = [];
+    window.scrollTo = ((opts?: ScrollToOptions | number) => {
+      if (opts !== undefined) scrollCalls.push(opts);
+    }) as typeof window.scrollTo;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Следующая страница' }));
+
+    // Anchors instantly to galleryTop (300) instead of collapsing to 0
+    expect(scrollCalls).toContainEqual({ top: 300, behavior: 'auto' });
+
+    await waitFor(
+      () => {
+        expect(screen.getByRole('combobox', { name: 'Страница' })).toHaveValue('2 / 2');
+        expect(screen.getAllByRole('checkbox').length).toBe(10);
+      },
+      { timeout: 5000 },
+    );
+    // Still keeps viewport-fill on the short 10-photo final page
+    expect(container.querySelector('.mp-gallery-body')).toHaveClass('mp-gallery-body--viewport-fill');
+
+    // When already at top (scrollY = 0 <= galleryTop = 300), Prev page does not scroll at all
+    scrollCalls.length = 0;
+    Object.defineProperty(window, 'scrollY', { value: 0, writable: true, configurable: true });
+    anchor.getBoundingClientRect = () =>
+      ({
+        top: 300,
+        bottom: 300,
+        left: 0,
+        right: 0,
+        width: 0,
+        height: 0,
+        x: 0,
+        y: 300,
+        toJSON: () => ({}),
+      }) as DOMRect;
+
+    fireEvent.click(screen.getByRole('button', { name: 'Предыдущая страница' }));
+    expect(scrollCalls).toHaveLength(0);
+
+    await waitFor(() => {
+      expect(screen.getByRole('combobox', { name: 'Страница' })).toHaveValue('1 / 2');
+    });
+  }, 15000);
 });

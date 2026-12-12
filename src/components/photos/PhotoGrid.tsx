@@ -15,6 +15,8 @@ interface PhotoGridProps {
   hasSourceAlbum: boolean;
   loading: boolean;
   loadingProgress: LoadingProgress | null;
+  stickyLoader?: boolean;
+  bottomInset?: number;
   onCancelLoad?: () => void;
   onToggleSelect: (photoId: number, index: number, shiftKey: boolean) => void;
   onZoom?: (photo: VkPhoto, index: number) => void;
@@ -29,6 +31,8 @@ export const PhotoGrid = memo(function PhotoGrid({
   hasSourceAlbum,
   loading,
   loadingProgress,
+  stickyLoader = false,
+  bottomInset = 58,
   onCancelLoad,
   onToggleSelect,
   onZoom,
@@ -62,7 +66,7 @@ export const PhotoGrid = memo(function PhotoGrid({
         onVisibleIdsChange(Array.from(visibleSet));
       },
       {
-        rootMargin: '-122px 0px -58px 0px',
+        rootMargin: `-122px 0px -${Math.max(58, Math.round(bottomInset))}px 0px`,
         threshold: 0.25,
       },
     );
@@ -77,7 +81,7 @@ export const PhotoGrid = memo(function PhotoGrid({
       observerRef.current = null;
       visibleSet.clear();
     };
-  }, [onVisibleIdsChange, photos]);
+  }, [onVisibleIdsChange, photos, bottomInset]);
 
   const registerCardRef = useCallback((photoId: number, el: HTMLDivElement | null) => {
     const prev = cardElementsRef.current.get(photoId);
@@ -95,7 +99,13 @@ export const PhotoGrid = memo(function PhotoGrid({
 
   if (loading) {
     return (
-      <div className="mp-gallery-placeholder">
+      <div
+        className={
+          stickyLoader
+            ? 'mp-gallery-placeholder mp-gallery-placeholder--sticky'
+            : 'mp-gallery-placeholder'
+        }
+      >
         <Div style={{ textAlign: 'center', padding: '48px 16px' }}>
           <Spinner size="l" />
           <Text style={{ marginTop: 12 }}>

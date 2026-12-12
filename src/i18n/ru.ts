@@ -51,6 +51,20 @@ export const ru = {
   actionExport: 'Сохранить',
   actionSelectDst: 'Выберите альбом назначения',
   actionSelectDstShort: 'Выберите альбом куда',
+  actionChooseDst: 'Выбрать куда…',
+
+  // Destination Picker Modal
+  dstPickerTitle: 'Альбом назначения',
+  dstPickerUnselected: 'Не выбран',
+  dstPickerSearchLabel: 'Поиск альбома',
+  dstPickerSearchPlaceholder: 'Поиск по названию альбома...',
+  dstPickerRecentLabel: 'Недавние альбомы',
+  dstPickerAllAlbumsLabel: 'Все альбомы',
+  dstPickerEmptySearch: 'Альбомы по запросу не найдены',
+  dstPickerCurrentReorderBadge: 'Текущий · Переупорядочить',
+  dstPickerCurrentSourceBadge: 'Текущий альбом',
+  dstPickerOverflowBadge: 'Превысит лимит 10 000',
+  dstPickerTriggerAria: 'Выбрать альбом назначения',
 
   // Create Album Modal
   createAlbumTitle: 'Создать альбом',
@@ -256,6 +270,7 @@ export const ru = {
   actionShare: 'Поделиться',
   actionSupport: 'Группа поддержки',
   scrollTopBtn: 'Наверх',
+  scrollBackBtn: 'Вернуться',
   recommendUnavailableNote: 'На этой платформе окно рекомендаций недоступно. Вы можете поделиться ссылкой на приложение через кнопку «Поделиться».',
   footerCopy: 'Перенос Фото 4.0',
 
@@ -283,10 +298,12 @@ export const ru = {
   tooltipShare: 'Поделиться ссылкой на мини-приложение ВКонтакте',
   tooltipSupport: 'Открыть официальную группу поддержки приложения',
   tooltipScrollTop: 'Наверх к выбору альбомов',
+  tooltipScrollBack: 'Вернуться к месту просмотра фотографий',
   tooltipActionMove: 'Переместить выбранные фотографии в целевой альбом',
   tooltipActionReorder: 'Сохранить новый порядок сортировки фотографий в альбоме ВКонтакте',
   tooltipActionExport: 'Скачать выбранные фотографии (ZIP-архив или HTML-галерея)',
   tooltipActionSelectDst: 'Выберите целевой альбом в списке «Куда»',
+  tooltipActionChooseDst: 'Выбрать альбом назначения для выбранных фотографий',
   tooltipTaskPause: 'Приостановить выполнение текущей задачи',
   tooltipTaskResume: 'Продолжить выполнение приостановленной задачи',
   tooltipTaskAbort: 'Прервать текущую задачу (уже выполненная часть сохранится)',

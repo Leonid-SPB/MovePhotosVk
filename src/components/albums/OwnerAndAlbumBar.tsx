@@ -32,6 +32,7 @@ interface OwnerAndAlbumBarProps {
   srcPhotosCount: number;
   dstAlbumCount: number;
   disabled: boolean;
+  showInitialLoading?: boolean;
   dismissedServiceWarnings?: ReadonlySet<string>;
   onDismissServiceWarning?: (warningKey: string) => void;
   onOwnerChange: (ownerId: number) => void;
@@ -51,6 +52,7 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
   srcPhotosCount,
   dstAlbumCount,
   disabled,
+  showInitialLoading = false,
   dismissedServiceWarnings,
   onDismissServiceWarning,
   onOwnerChange,
@@ -263,7 +265,7 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
         </Div>
       )}
 
-      {disabled && (
+      {showInitialLoading && (
         <Div>
           <Footnote>{t('loadingAlbums')}</Footnote>
         </Div>

@@ -27,6 +27,8 @@ import {
 import type { PlatformType } from '@vkontakte/vkui';
 import {
   Icon16Cancel,
+  Icon16Dropdown,
+  Icon20ArrowDownOutline,
   Icon20ArrowUpOutline,
   Icon20CopyOutline,
   Icon20FilterOutline,
@@ -43,6 +45,10 @@ import {
   CREATE_ALBUM_MODAL_ID,
   CreateAlbumModal,
 } from './components/albums/CreateAlbumModal';
+import {
+  DESTINATION_PICKER_MODAL_ID,
+  DestinationPickerModal,
+} from './components/albums/DestinationPickerModal';
 import { OwnerAndAlbumBar } from './components/albums/OwnerAndAlbumBar';
 import { DuplicateGroupList } from './components/duplicates/DuplicateGroupList';
 import {
@@ -91,6 +97,10 @@ import {
   type VkConfigUpdate,
 } from './platform/vkBridge';
 import { createAppRuntime, type AppRuntime } from './services/runtime';
+import {
+  readRecentDestinations,
+  recordRecentDestination,
+} from './storage/recentDestinations';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
 import {
   runDuplicateReclusterTask,
@@ -239,9 +249,27 @@ function AppContent({
   const visibleIdsRef = useRef<number[]>([]);
   const welcomeTriggeredRef = useRef(false);
   const albumBarRef = useRef<HTMLDivElement | null>(null);
+  const galleryTopAnchorRef = useRef<HTMLDivElement | null>(null);
+  const stickyControlsRef = useRef<HTMLDivElement | null>(null);
+  const galleryBodyRef = useRef<HTMLDivElement | null>(null);
+  const bottomDockRef = useRef<HTMLDivElement | null>(null);
+  const scrollJumpGraceUntilRef = useRef(0);
   const [showScrollTop, setShowScrollTop] = useState(false);
+  const [savedScrollY, setSavedScrollY] = useState<number | null>(null);
+  const [bottomDockHeight, setBottomDockHeight] = useState<number>(66);
+  const [stickyControlsHeight, setStickyControlsHeight] = useState<number>(96);
+  const [lockedGalleryHeight, setLockedGalleryHeight] = useState<number | null>(null);
+  const [recentDestinations, setRecentDestinations] = useState<number[]>([]);
 
   const store = useWorkspaceStore();
+
+  useEffect(() => {
+    if (store.ownerId) {
+      setRecentDestinations(readRecentDestinations(store.ownerId));
+    } else {
+      setRecentDestinations([]);
+    }
+  }, [store.ownerId]);
 
   // Sync persisted user language preference and show first-run Welcome modal on real VK host
   useEffect(() => {
@@ -361,20 +389,22 @@ function AppContent({
     void refreshTaskStorage();
   }, [runtime, bootPhase, store.ownerId, taskSnapshot.status, refreshTaskStorage]);
 
-  // Show the quick scroll-up button once the album-selection bar scrolls above the viewport
+  // Show the quick scroll-up button once the album-selection bar scrolls above the viewport,
+  // and clear the "Return" bookmark if the user manually scrolls down again.
   useEffect(() => {
     if (bootPhase !== 'ready') {
       setShowScrollTop(false);
+      setSavedScrollY(null);
       return;
     }
 
     const updateFromScroll = () => {
+      const y = typeof window !== 'undefined' ? window.scrollY : 0;
       const el = albumBarRef.current;
-      if (el) {
-        const rect = el.getBoundingClientRect();
-        setShowScrollTop(rect.bottom < 0 || window.scrollY > 240);
-      } else {
-        setShowScrollTop(window.scrollY > 240);
+      const pastAlbumBar = el ? el.getBoundingClientRect().bottom < 0 || y > 240 : y > 240;
+      setShowScrollTop(pastAlbumBar);
+      if (pastAlbumBar && Date.now() > scrollJumpGraceUntilRef.current) {
+        setSavedScrollY(null);
       }
     };
 
@@ -384,7 +414,11 @@ function AppContent({
         (entries) => {
           const entry = entries[0];
           if (!entry) return;
-          setShowScrollTop(!entry.isIntersecting && entry.boundingClientRect.top < 0);
+          const pastAlbumBar = !entry.isIntersecting && entry.boundingClientRect.top < 0;
+          setShowScrollTop(pastAlbumBar);
+          if (pastAlbumBar && Date.now() > scrollJumpGraceUntilRef.current) {
+            setSavedScrollY(null);
+          }
         },
         { threshold: 0 },
       );
@@ -398,12 +432,115 @@ function AppContent({
     };
   }, [bootPhase]);
 
+  // Clear saved scroll bookmark whenever the gallery view context changes
+  useEffect(() => {
+    setSavedScrollY(null);
+  }, [
+    store.ownerId,
+    store.srcAlbum,
+    store.currentPage,
+    store.sortRule,
+    store.reverseOrder,
+    store.filters,
+  ]);
+
+  // Keep bottom spacer, scroll button offset, and visible-selection observer synced to the actual bottom dock height
+  useEffect(() => {
+    if (bootPhase !== 'ready') return;
+    const el = bottomDockRef.current;
+    if (!el) return;
+
+    const syncHeight = () => {
+      const measured = Math.ceil(el.getBoundingClientRect().height || el.offsetHeight || 66);
+      if (measured > 0) {
+        setBottomDockHeight(measured);
+      }
+    };
+    syncHeight();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [
+    bootPhase,
+    isMobileLayout,
+    store.srcAlbum,
+    store.dstAlbum,
+    taskSnapshot.status,
+    store.errorMessage,
+    store.warningMessage,
+  ]);
+
+  // Track sticky top controls height so viewport-fill gallery min-height and sticky loader stay accurate
+  useEffect(() => {
+    if (bootPhase !== 'ready') return;
+    const el = stickyControlsRef.current;
+    if (!el) return;
+
+    const syncHeight = () => {
+      const measured = Math.ceil(el.getBoundingClientRect().height || el.offsetHeight || 96);
+      if (measured > 0) {
+        setStickyControlsHeight(measured);
+      }
+    };
+    syncHeight();
+
+    if (typeof ResizeObserver === 'undefined') {
+      return undefined;
+    }
+    const ro = new ResizeObserver(syncHeight);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [bootPhase, isMobileLayout, isDuplicatesView, mobileRangeHintDismissed]);
+
+  // Release temporary gallery height lock once page refresh finishes loading
+  useEffect(() => {
+    if (!store.loadingPhotos) {
+      setLockedGalleryHeight(null);
+    }
+  }, [store.loadingPhotos]);
+
+  const handleGoToPage = useCallback(
+    (pageIdx: number) => {
+      if (!runtime) return;
+      const anchor = galleryTopAnchorRef.current;
+      if (anchor && typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+        const galleryTop = Math.ceil(anchor.getBoundingClientRect().top + window.scrollY);
+        if (window.scrollY > galleryTop) {
+          window.scrollTo({ top: galleryTop, behavior: 'auto' });
+        }
+      }
+      void store.goToPage(runtime, pageIdx);
+    },
+    [runtime, store],
+  );
+
+  const handleRefreshPage = useCallback(() => {
+    if (!runtime) return;
+    const bodyEl = galleryBodyRef.current;
+    if (bodyEl) {
+      const currentHeight = Math.ceil(bodyEl.getBoundingClientRect().height || bodyEl.offsetHeight);
+      if (currentHeight > 0) {
+        setLockedGalleryHeight(currentHeight);
+      }
+    }
+    void store.refreshCurrentPage(runtime);
+  }, [runtime, store]);
+
   const handleDismissMobileRangeHint = useCallback(() => {
     setMobileRangeHintDismissed(true);
     writeMobileRangeHintDismissed();
   }, []);
 
   const handleScrollToTop = useCallback(() => {
+    const currentY = typeof window !== 'undefined' ? window.scrollY : 0;
+    if (currentY > 100) {
+      setSavedScrollY(currentY);
+      scrollJumpGraceUntilRef.current = Date.now() + 900;
+    }
     const el = albumBarRef.current;
     if (el && typeof el.scrollIntoView === 'function') {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -412,6 +549,16 @@ function AppContent({
       window.scrollTo({ top: 0, behavior: 'smooth' });
     }
   }, []);
+
+  const handleScrollBack = useCallback(() => {
+    if (savedScrollY === null) return;
+    const targetY = savedScrollY;
+    setSavedScrollY(null);
+    scrollJumpGraceUntilRef.current = Date.now() + 900;
+    if (typeof window !== 'undefined' && typeof window.scrollTo === 'function') {
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
+  }, [savedScrollY]);
 
   const handleVisibleIdsChange = useCallback((ids: number[]) => {
     visibleIdsRef.current = ids;
@@ -578,8 +725,21 @@ function AppContent({
     await refreshTaskStorage();
   }, [runtime, store, t, getAlbumLabel, refreshTaskStorage]);
 
+  const hasSelectedPhotos = store.allSelected || store.selectedIds.length > 0;
+  const selectedPhotoCount = store.allSelected
+    ? store.totalPhotosCount
+    : store.selectedIds.length;
+  const isChooseDstAction =
+    actionMode === 'none' &&
+    hasSelectedPhotos &&
+    store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE;
+
   const handlePrimaryAction = useCallback(async () => {
     if (!runtime || isTaskBusy) return;
+    if (isChooseDstAction) {
+      setActiveModal(DESTINATION_PICKER_MODAL_ID);
+      return;
+    }
     store.clearMessages();
     setTaskSummary(null);
 
@@ -691,6 +851,10 @@ function AppContent({
           );
         }
 
+        if (outcome.movedCount > 0) {
+          setRecentDestinations(recordRecentDestination(store.ownerId, dstAlbumId));
+        }
+
         store.clearSelection();
         await store.refreshAlbums(runtime);
         await store.refreshCurrentPage(runtime);
@@ -759,6 +923,10 @@ function AppContent({
         );
       }
 
+      if (outcome.movedCount > 0) {
+        setRecentDestinations(recordRecentDestination(store.ownerId, dstAlbumId));
+      }
+
       await store.refreshAlbums(runtime);
       const afterMove = useWorkspaceStore.getState();
       if (afterMove.pagePhotos.length === 0 || afterMove.currentPage !== startedPage) {
@@ -769,6 +937,7 @@ function AppContent({
   }, [
     runtime,
     isTaskBusy,
+    isChooseDstAction,
     store,
     actionMode,
     t,
@@ -945,9 +1114,11 @@ function AppContent({
         ? t('actionExport')
         : actionMode === 'move'
           ? t('actionMove')
-          : isMobileLayout
-            ? t('actionSelectDstShort')
-            : t('actionSelectDst');
+          : isChooseDstAction
+            ? t('actionChooseDst')
+            : isMobileLayout
+              ? t('actionSelectDstShort')
+              : t('actionSelectDst');
 
   const primaryActionTooltip =
     actionMode === 'reorder'
@@ -956,13 +1127,33 @@ function AppContent({
         ? t('tooltipActionExport')
         : actionMode === 'move'
           ? t('tooltipActionMove')
-          : t('tooltipActionSelectDst');
+          : isChooseDstAction
+            ? t('tooltipActionChooseDst')
+            : t('tooltipActionSelectDst');
 
   const canTriggerPrimaryAction =
     !isTaskBusy &&
-    (actionMode === 'reorder'
-      ? effectiveReorderAlbumCount >= 2
-      : actionMode !== 'none' && (store.allSelected || store.selectedIds.length > 0));
+    (isChooseDstAction
+      ? !store.loadingAlbums
+      : actionMode === 'reorder'
+        ? effectiveReorderAlbumCount >= 2
+        : actionMode !== 'none' && hasSelectedPhotos);
+
+  const dstTriggerValue =
+    store.dstAlbum === VIRTUAL_ALBUM_IDS.NONE
+      ? t('dstPickerUnselected')
+      : store.dstAlbum === VIRTUAL_ALBUM_IDS.EXPORT
+        ? t('saveLocallyOption')
+        : `${getAlbumLabel(store.dstAlbum)} (${store.dstAlbumCount})`;
+
+  const showBottomDstTrigger =
+    !isMobileLayout ||
+    store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE ||
+    store.dstAlbum !== VIRTUAL_ALBUM_IDS.NONE;
+
+  const hasGalleryItems = isDuplicatesView
+    ? visibleDuplicateGroups.length > 0
+    : store.pagePhotos.length > 0;
 
   const duplicateModalSettings = useMemo<DuplicateScanSettings>(
     () => ({
@@ -1002,8 +1193,22 @@ function AppContent({
         onClose={() => setActiveModal(null)}
         onSubmit={async (title, description) => {
           if (!runtime) return;
-          await store.createAlbum(runtime, title, description);
+          const created = await store.createAlbum(runtime, title, description);
+          setRecentDestinations(recordRecentDestination(store.ownerId, created.id));
         }}
+      />
+      <DestinationPickerModal
+        id={DESTINATION_PICKER_MODAL_ID}
+        ownerId={store.ownerId}
+        albums={albums}
+        srcAlbum={store.srcAlbum}
+        dstAlbum={store.dstAlbum}
+        recentAlbumIds={recentDestinations}
+        selectedCount={selectedPhotoCount}
+        disabled={store.loadingAlbums || isTaskBusy}
+        onSelect={handleDstAlbumChange}
+        onCreateAlbum={handleOpenCreateAlbum}
+        onClose={() => setActiveModal(null)}
       />
       <FilterSortModal
         id={FILTER_SORT_MODAL_ID}
@@ -1229,6 +1434,7 @@ function AppContent({
                     srcPhotosCount={store.totalPhotosCount}
                     dstAlbumCount={store.dstAlbumCount}
                     disabled={store.loadingAlbums || isTaskBusy}
+                    showInitialLoading={store.loadingAlbums && albums.length === 0}
                     dismissedServiceWarnings={dismissedServiceWarnings}
                     onDismissServiceWarning={(key) =>
                       setDismissedServiceWarnings((prev) => {
@@ -1244,46 +1450,6 @@ function AppContent({
                     onRefreshAlbums={handleRefreshAlbums}
                   />
                 </div>
-
-                <TaskProgressCard
-                  snapshot={taskSnapshot}
-                  summaryMessage={
-                    taskSnapshot.status === 'completed' ? taskSummary : null
-                  }
-                  onPause={() => runtime.taskEngine.pause('manual')}
-                  onResume={() => runtime.taskEngine.resume()}
-                  onAbort={() => runtime.taskEngine.abort()}
-                  onDismiss={() => {
-                    setTaskSummary(null);
-                    runtime.taskEngine.reset();
-                  }}
-                />
-
-                {store.errorMessage && (
-                  <Group>
-                    <Banner
-                      title={store.errorMessage}
-                      actions={
-                        <Button mode="secondary" size="s" onClick={store.clearMessages}>
-                          {t('close')}
-                        </Button>
-                      }
-                    />
-                  </Group>
-                )}
-
-                {store.warningMessage && (
-                  <Group>
-                    <Banner
-                      title={store.warningMessage}
-                      actions={
-                        <Button mode="secondary" size="s" onClick={store.clearMessages}>
-                          {t('close')}
-                        </Button>
-                      }
-                    />
-                  </Group>
-                )}
 
                 {isMobileLayout && (
                   <Group className="mp-tools-group" separator="hide">
@@ -1322,7 +1488,8 @@ function AppContent({
                 )}
 
                 <Group className="mp-gallery-group" separator="hide">
-                  <div className="mp-sticky-controls">
+                  <div ref={galleryTopAnchorRef} className="mp-gallery-top-anchor" aria-hidden="true" />
+                  <div ref={stickyControlsRef} className="mp-sticky-controls">
                     <Div className="mp-sticky-row-pad">
                       <div className="mp-toolbar-row">
                         <PaginationBar
@@ -1334,8 +1501,8 @@ function AppContent({
                             !isDuplicatesView && store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE
                           }
                           compact={isMobileLayout}
-                          onGoToPage={(pageIdx) => void store.goToPage(runtime, pageIdx)}
-                          onRefreshPage={() => void store.refreshCurrentPage(runtime)}
+                          onGoToPage={handleGoToPage}
+                          onRefreshPage={handleRefreshPage}
                         />
                         {!isMobileLayout && (
                           <Button
@@ -1390,7 +1557,21 @@ function AppContent({
                     )}
                   </div>
 
-                  <div className="mp-gallery-body">
+                  <div
+                    ref={galleryBodyRef}
+                    className={
+                      store.pagesCount > 1
+                        ? 'mp-gallery-body mp-gallery-body--viewport-fill'
+                        : 'mp-gallery-body'
+                    }
+                    style={{
+                      ['--mp-sticky-controls-height' as string]: `${stickyControlsHeight}px`,
+                      ['--mp-bottom-bar-height' as string]: `${bottomDockHeight + 8}px`,
+                      ...(lockedGalleryHeight !== null
+                        ? { minHeight: `${lockedGalleryHeight}px` }
+                        : {}),
+                    }}
+                  >
                     {isDuplicatesView ? (
                       <DuplicateGroupList
                         groups={currentDuplicatePage?.groups ?? []}
@@ -1410,6 +1591,8 @@ function AppContent({
                         hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
                         loading={store.loadingPhotos}
                         loadingProgress={store.loadingProgress}
+                        stickyLoader={store.pagesCount > 1 || lockedGalleryHeight !== null}
+                        bottomInset={bottomDockHeight}
                         onCancelLoad={store.cancelPhotoLoad}
                         onToggleSelect={store.toggleSelectPhoto}
                         onZoom={handleZoomPhoto}
@@ -1417,11 +1600,14 @@ function AppContent({
                       />
                     )}
                   </div>
-                  {showScrollTop &&
-                    (isDuplicatesView
-                      ? visibleDuplicateGroups.length > 0
-                      : store.pagePhotos.length > 0) && (
-                      <div className="mp-scroll-top-dock">
+                  {hasGalleryItems && (showScrollTop || savedScrollY !== null) && (
+                    <div
+                      className="mp-scroll-top-dock"
+                      style={{
+                        bottom: `calc(${bottomDockHeight + 8}px + var(--vkui_internal--safe_area_inset_bottom, env(safe-area-inset-bottom, 0px)))`,
+                      }}
+                    >
+                      {showScrollTop ? (
                         <Button
                           size="s"
                           mode="secondary"
@@ -1433,8 +1619,21 @@ function AppContent({
                         >
                           {t('scrollTopBtn')}
                         </Button>
-                      </div>
-                    )}
+                      ) : (
+                        <Button
+                          size="s"
+                          mode="secondary"
+                          className="mp-scroll-top-btn"
+                          aria-label={t('tooltipScrollBack')}
+                          title={t('tooltipScrollBack')}
+                          before={<Icon20ArrowDownOutline />}
+                          onClick={handleScrollBack}
+                        >
+                          {t('scrollBackBtn')}
+                        </Button>
+                      )}
+                    </div>
+                  )}
                 </Group>
 
                 <PhotoLightbox
@@ -1494,35 +1693,122 @@ function AppContent({
                   </Div>
                 </Group>
 
-                <div className="mp-sticky-bottom-spacer" />
+                <div
+                  className="mp-sticky-bottom-spacer"
+                  style={{
+                    height: `calc(${bottomDockHeight + 8}px + var(--vkui_internal--safe_area_inset_bottom, env(safe-area-inset-bottom, 0px)))`,
+                  }}
+                />
 
                 <FixedLayout vertical="bottom" className="mp-fixed-action-layout">
-                  <div className="mp-sticky-action-bar">
-                    <Text
-                      weight="2"
-                      className="mp-sticky-action-counter"
-                      title={t('tooltipSelectedCounter')}
-                    >
-                      {t('selectedCounter')}:{' '}
-                      {store.allSelected
-                        ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
-                        : isMobileLayout
-                          ? `${store.selectedIds.length}/${store.totalPhotosCount}`
-                          : `${store.selectedIds.length} / ${store.totalPhotosCount}`}
-                    </Text>
-                    <Button
-                      size="m"
-                      className={
-                        actionMode === 'none'
-                          ? 'mp-primary-action-btn mp-primary-action-btn--hint'
-                          : 'mp-primary-action-btn'
+                  <div ref={bottomDockRef} className="mp-bottom-dock-stack">
+                    {store.errorMessage && (
+                      <div className="mp-bottom-dock-card mp-bottom-dock-banner mp-bottom-dock-banner--error" role="alert">
+                        <Text className="mp-bottom-dock-banner-text">{store.errorMessage}</Text>
+                        <Button mode="secondary" size="s" onClick={store.clearMessages}>
+                          {t('close')}
+                        </Button>
+                      </div>
+                    )}
+
+                    {store.warningMessage && (
+                      <div className="mp-bottom-dock-card mp-bottom-dock-banner" role="status">
+                        <Text className="mp-bottom-dock-banner-text">{store.warningMessage}</Text>
+                        <Button mode="secondary" size="s" onClick={store.clearMessages}>
+                          {t('close')}
+                        </Button>
+                      </div>
+                    )}
+
+                    <TaskProgressCard
+                      docked
+                      snapshot={taskSnapshot}
+                      summaryMessage={
+                        taskSnapshot.status === 'completed' ? taskSummary : null
                       }
-                      title={primaryActionTooltip}
-                      disabled={!canTriggerPrimaryAction || store.loadingPhotos}
-                      onClick={() => void handlePrimaryAction()}
+                      onPause={() => runtime.taskEngine.pause('manual')}
+                      onResume={() => runtime.taskEngine.resume()}
+                      onAbort={() => runtime.taskEngine.abort()}
+                      onDismiss={() => {
+                        setTaskSummary(null);
+                        runtime.taskEngine.reset();
+                      }}
+                    />
+
+                    <div
+                      className={
+                        isMobileLayout && showBottomDstTrigger
+                          ? 'mp-sticky-action-bar mp-sticky-action-bar--stacked'
+                          : 'mp-sticky-action-bar'
+                      }
                     >
-                      {primaryActionLabel}
-                    </Button>
+                      {isMobileLayout && showBottomDstTrigger && (
+                        <button
+                          type="button"
+                          className={
+                            store.dstAlbum === VIRTUAL_ALBUM_IDS.NONE
+                              ? 'mp-bottom-dst-trigger mp-bottom-dst-trigger--mobile mp-bottom-dst-trigger--empty'
+                              : 'mp-bottom-dst-trigger mp-bottom-dst-trigger--mobile'
+                          }
+                          aria-label={t('dstPickerTriggerAria')}
+                          title={t('tooltipDstAlbum')}
+                          disabled={store.loadingAlbums || isTaskBusy}
+                          onClick={() => setActiveModal(DESTINATION_PICKER_MODAL_ID)}
+                        >
+                          <span className="mp-bottom-dst-label">{t('dstAlbumLabel')}:</span>
+                          <span className="mp-bottom-dst-value">{dstTriggerValue}</span>
+                          <Icon16Dropdown className="mp-bottom-dst-caret" />
+                        </button>
+                      )}
+
+                      <div className="mp-sticky-action-main">
+                        <Text
+                          weight="2"
+                          className="mp-sticky-action-counter"
+                          title={t('tooltipSelectedCounter')}
+                        >
+                          {t('selectedCounter')}:{' '}
+                          {store.allSelected
+                            ? `${t('allAlbumSelectedLabel')} (${store.totalPhotosCount})`
+                            : isMobileLayout
+                              ? `${store.selectedIds.length}/${store.totalPhotosCount}`
+                              : `${store.selectedIds.length} / ${store.totalPhotosCount}`}
+                        </Text>
+
+                        {!isMobileLayout && showBottomDstTrigger && (
+                          <button
+                            type="button"
+                            className={
+                              store.dstAlbum === VIRTUAL_ALBUM_IDS.NONE
+                                ? 'mp-bottom-dst-trigger mp-bottom-dst-trigger--empty'
+                                : 'mp-bottom-dst-trigger'
+                            }
+                            aria-label={t('dstPickerTriggerAria')}
+                            title={t('tooltipDstAlbum')}
+                            disabled={store.loadingAlbums || isTaskBusy}
+                            onClick={() => setActiveModal(DESTINATION_PICKER_MODAL_ID)}
+                          >
+                            <span className="mp-bottom-dst-label">{t('dstAlbumLabel')}:</span>
+                            <span className="mp-bottom-dst-value">{dstTriggerValue}</span>
+                            <Icon16Dropdown className="mp-bottom-dst-caret" />
+                          </button>
+                        )}
+
+                        <Button
+                          size="m"
+                          className={
+                            actionMode === 'none' && !isChooseDstAction
+                              ? 'mp-primary-action-btn mp-primary-action-btn--hint'
+                              : 'mp-primary-action-btn'
+                          }
+                          title={primaryActionTooltip}
+                          disabled={!canTriggerPrimaryAction || store.loadingPhotos}
+                          onClick={() => void handlePrimaryAction()}
+                        >
+                          {primaryActionLabel}
+                        </Button>
+                      </div>
+                    </div>
                   </div>
                 </FixedLayout>
               </>
