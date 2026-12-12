@@ -1,4 +1,4 @@
-import { APP_CONFIG } from '../config/constants';
+import { APP_CONFIG, SERVICE_ALBUM_IDS } from '../config/constants';
 import { decodeHtmlEntities } from '../domain/text';
 import type {
   MoveAllBatchResult,
@@ -101,21 +101,23 @@ export class VkApiEndpoints {
 
   /**
    * Fetches user or community albums including system albums (`need_system: 1`).
-   * Fixes legacy group album_ids quirk by never passing album_ids filter.
+   * For communities (`ownerId < 0`), VK API omits the Wall album (-7) unless
+   * `album_ids: -7` is explicitly included alongside `need_system: 1`.
    */
   async getAlbums(ownerId: number, options: EndpointOptions = {}): Promise<VkAlbum[]> {
-    const resp = await this.client.call(
-      'photos.getAlbums',
-      {
-        owner_id: ownerId,
-        need_system: 1,
-      },
-      {
-        validator: (raw) => validateWithSchema(PhotosGetAlbumsResponseSchema, raw),
-        priority: options.priority ?? 'high',
-        signal: options.signal,
-      },
-    );
+    const params: Record<string, string | number> = {
+      owner_id: ownerId,
+      need_system: 1,
+    };
+    if (ownerId < 0) {
+      params.album_ids = SERVICE_ALBUM_IDS.WALL;
+    }
+
+    const resp = await this.client.call('photos.getAlbums', params, {
+      validator: (raw) => validateWithSchema(PhotosGetAlbumsResponseSchema, raw),
+      priority: options.priority ?? 'high',
+      signal: options.signal,
+    });
 
     return resp.items
       .map((album) => ({

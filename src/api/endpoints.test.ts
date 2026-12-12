@@ -24,17 +24,26 @@ describe('VkApiEndpoints', () => {
     expect(groups.some((g) => g.name === 'Photography Club & Demo')).toBe(true);
   });
 
-  it('fetches community albums with need_system=1 and without legacy album_ids bug', async () => {
+  it('fetches community albums with need_system=1 and album_ids=-7 to include community wall photos', async () => {
     const base = createMockVkBridge(100001);
     const callSpy = vi.spyOn(base, 'callApiMethod');
     const endpoints = makeFastEndpoints(base);
 
-    const albums = await endpoints.getAlbums(-45558877);
-    expect(albums.length).toBe(2);
+    const communityAlbums = await endpoints.getAlbums(-45558877);
+    expect(communityAlbums.length).toBe(2);
+    expect(communityAlbums.some((a) => a.id === -7)).toBe(true);
 
-    const albumCall = callSpy.mock.calls.find(([method]) => method === 'photos.getAlbums');
-    expect(albumCall?.[1]).toMatchObject({ owner_id: -45558877, need_system: 1 });
-    expect(albumCall?.[1]).not.toHaveProperty('album_ids');
+    const communityCall = callSpy.mock.calls.find(
+      ([method, params]) => method === 'photos.getAlbums' && params.owner_id === -45558877,
+    );
+    expect(communityCall?.[1]).toMatchObject({ owner_id: -45558877, need_system: 1, album_ids: -7 });
+
+    await endpoints.getAlbums(100001);
+    const userCall = callSpy.mock.calls.find(
+      ([method, params]) => method === 'photos.getAlbums' && params.owner_id === 100001,
+    );
+    expect(userCall?.[1]).toMatchObject({ owner_id: 100001, need_system: 1 });
+    expect(userCall?.[1]).not.toHaveProperty('album_ids');
   });
 
   it('gracefully returns empty result when photos.get returns access_denied (200)', async () => {

@@ -215,7 +215,14 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
       if (method === 'photos.getAlbums') {
         const ownerId = Number(params.owner_id ?? userId);
         syncAlbumSizes(ownerId);
-        const list = albumsByOwner.get(ownerId) ?? [];
+        const requestedIds = String(params.album_ids ?? '')
+          .split(',')
+          .map((s) => Number(s.trim()))
+          .filter((n) => Number.isFinite(n));
+        const includeCommunityWall = requestedIds.includes(SERVICE_ALBUM_IDS.WALL);
+        const list = (albumsByOwner.get(ownerId) ?? []).filter(
+          (a) => !(ownerId < 0 && a.id === SERVICE_ALBUM_IDS.WALL && !includeCommunityWall),
+        );
         return { count: list.length, items: list.map((a) => ({ ...a })) };
       }
 
