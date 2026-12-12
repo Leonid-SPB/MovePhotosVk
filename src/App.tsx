@@ -83,10 +83,12 @@ import {
 } from './platform/capabilities';
 import { parseLaunchParams, type LaunchParams } from './platform/launchParams';
 import {
-  computeDesktopIframeHeight,
+  computeDesktopIframeSize,
   createVkBridgeAdapter,
   type AppearanceType,
+  type DesktopIframeSize,
   type VkBridgeAdapter,
+  type VkConfigUpdate,
 } from './platform/vkBridge';
 import { createAppRuntime, type AppRuntime } from './services/runtime';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
@@ -1585,14 +1587,71 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
   const [authState, setAuthState] = useState<AuthState | null>(null);
   const [runtime, setRuntime] = useState<AppRuntime | null>(null);
   const [bootNonce, setBootNonce] = useState(0);
+  const lastDesktopSizeRef = useRef<DesktopIframeSize | null>(null);
+  const resizeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  const applyDesktopIframeSize = useCallback(
+    (cfg?: VkConfigUpdate | null, immediate = false) => {
+      if (bridge.isMock || launchParams.vkPlatform !== 'desktop_web') return;
+      const next = computeDesktopIframeSize({
+        viewportWidth: cfg?.viewportWidth ?? cfg?.availWidth,
+        viewportHeight: cfg?.viewportHeight ?? cfg?.availHeight,
+        screenAvailWidth: typeof window !== 'undefined' && window.screen ? window.screen.availWidth : undefined,
+        screenAvailHeight: typeof window !== 'undefined' && window.screen ? window.screen.availHeight : undefined,
+      });
+      const prev = lastDesktopSizeRef.current;
+      if (
+        prev &&
+        Math.abs(prev.width - next.width) < 4 &&
+        Math.abs(prev.height - next.height) < 4
+      ) {
+        return;
+      }
+
+      const runResize = () => {
+        lastDesktopSizeRef.current = next;
+        void bridge.resizeWindow(next.width, next.height);
+      };
+
+      if (resizeTimerRef.current) {
+        clearTimeout(resizeTimerRef.current);
+        resizeTimerRef.current = null;
+      }
+
+      if (immediate) {
+        runResize();
+      } else {
+        resizeTimerRef.current = setTimeout(() => {
+          resizeTimerRef.current = null;
+          runResize();
+        }, 100);
+      }
+    },
+    [bridge, launchParams.vkPlatform],
+  );
 
   useEffect(() => {
-    return bridge.subscribeConfig((cfg) => {
+    const unsubscribe = bridge.subscribeConfig((cfg) => {
       if (cfg.appearance) {
         setAppearance(cfg.appearance);
       }
+      if (
+        cfg.viewportWidth !== undefined ||
+        cfg.viewportHeight !== undefined ||
+        cfg.availWidth !== undefined ||
+        cfg.availHeight !== undefined
+      ) {
+        applyDesktopIframeSize(cfg, false);
+      }
     });
-  }, [bridge]);
+    return () => {
+      unsubscribe();
+      if (resizeTimerRef.current) {
+        clearTimeout(resizeTimerRef.current);
+        resizeTimerRef.current = null;
+      }
+    };
+  }, [bridge, applyDesktopIframeSize]);
 
   useEffect(() => {
     let cancelled = false;
@@ -1606,9 +1665,12 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
         if (cancelled) return;
 
         if (!bridge.isMock && launchParams.vkPlatform === 'desktop_web') {
-          const availHeight =
-            typeof window !== 'undefined' && window.screen ? window.screen.availHeight : 1000;
-          void bridge.resizeWindow(1000, computeDesktopIframeHeight(availHeight));
+          const initialCfg = await bridge.getConfig();
+          if (cancelled) return;
+          if (initialCfg?.appearance) {
+            setAppearance(initialCfg.appearance);
+          }
+          applyDesktopIframeSize(initialCfg, true);
         }
 
         setBootPhase('auth');
@@ -1676,6 +1738,7 @@ export function App({ bridgeOverride, launchParamsOverride }: AppProps = {}) {
       createdRuntime?.dispose();
     };
   }, [
+    applyDesktopIframeSize,
     bridge,
     bootNonce,
     capabilities.isMobileWebView,

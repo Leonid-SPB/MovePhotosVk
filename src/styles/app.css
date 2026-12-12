@@ -14,7 +14,9 @@ body,
 
 .mp-split-col {
   margin: 0 auto;
-  max-width: 1160px;
+  width: 100%;
+  max-width: none;
+  --vkui--size_split_col_padding_horizontal--regular: 8px;
 }
 
 .vkuiPanel__in {
@@ -335,9 +337,13 @@ body,
 }
 
 @media (min-width: 768px) {
+  .mp-photo-grid-wrap {
+    padding: 8px 10px !important;
+  }
+
   .mp-photo-grid {
-    grid-template-columns: repeat(auto-fill, minmax(172px, 1fr));
-    gap: 10px;
+    grid-template-columns: repeat(auto-fill, minmax(146px, 1fr));
+    gap: 8px;
   }
 }
 

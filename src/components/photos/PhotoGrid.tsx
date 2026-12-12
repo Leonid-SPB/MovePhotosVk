@@ -150,7 +150,7 @@ export const PhotoGrid = memo(function PhotoGrid({
     let runningIndex = 0;
 
     return (
-      <Div>
+      <Div className="mp-photo-grid-wrap">
         {dayGroups.map((group) => (
           <section key={group.day} aria-label={group.day}>
             <div className="mp-date-divider">
@@ -181,7 +181,7 @@ export const PhotoGrid = memo(function PhotoGrid({
   }
 
   return (
-    <Div>
+    <Div className="mp-photo-grid-wrap">
       <div className="mp-photo-grid">
         {photos.map((photo, index) => (
           <PhotoCard

@@ -9,6 +9,8 @@ export interface VkConfigUpdate {
   appearance?: AppearanceType;
   viewportWidth?: number;
   viewportHeight?: number;
+  availWidth?: number;
+  availHeight?: number;
 }
 
 export interface AuthTokenResult {
@@ -25,16 +27,67 @@ export type BridgeSupportedMethod =
   | 'VKWebAppShare'
   | 'VKWebAppResizeWindow';
 
-const DESKTOP_IFRAME_MIN_HEIGHT = 600;
-const DESKTOP_IFRAME_MAX_HEIGHT = 920;
-const DESKTOP_CHROME_OVERHEAD_PX = 230;
+const DESKTOP_IFRAME_MIN_WIDTH = 630;
+const DESKTOP_IFRAME_MAX_WIDTH = 2400;
+const DESKTOP_DEFAULT_WIDTH = 1000;
+const DESKTOP_SIDEBAR_OVERHEAD_PX = 200;
 
-export function computeDesktopIframeHeight(screenAvailHeight: number): number {
+const DESKTOP_IFRAME_MIN_HEIGHT = 500;
+const DESKTOP_IFRAME_MAX_HEIGHT = 3600;
+const DESKTOP_VIEWPORT_CHROME_OVERHEAD_PX = 152;
+const DESKTOP_SCREEN_CHROME_OVERHEAD_PX = 230;
+
+export interface DesktopIframeSizeInput {
+  viewportWidth?: number;
+  viewportHeight?: number;
+  screenAvailWidth?: number;
+  screenAvailHeight?: number;
+}
+
+export interface DesktopIframeSize {
+  width: number;
+  height: number;
+}
+
+export function computeDesktopIframeHeight(
+  screenAvailHeight: number,
+  viewportHeight?: number,
+): number {
+  if (typeof viewportHeight === 'number' && Number.isFinite(viewportHeight) && viewportHeight > 0) {
+    const ideal = Math.round(viewportHeight - DESKTOP_VIEWPORT_CHROME_OVERHEAD_PX);
+    return Math.max(DESKTOP_IFRAME_MIN_HEIGHT, Math.min(DESKTOP_IFRAME_MAX_HEIGHT, ideal));
+  }
   if (!Number.isFinite(screenAvailHeight) || screenAvailHeight <= 0) {
     return 800;
   }
-  const ideal = Math.round(screenAvailHeight - DESKTOP_CHROME_OVERHEAD_PX);
+  const ideal = Math.round(screenAvailHeight - DESKTOP_SCREEN_CHROME_OVERHEAD_PX);
   return Math.max(DESKTOP_IFRAME_MIN_HEIGHT, Math.min(DESKTOP_IFRAME_MAX_HEIGHT, ideal));
+}
+
+export function computeDesktopIframeWidth(
+  viewportWidth?: number,
+  screenAvailWidth?: number,
+): number {
+  if (typeof viewportWidth === 'number' && Number.isFinite(viewportWidth) && viewportWidth > 0) {
+    const ideal = Math.round(viewportWidth - DESKTOP_SIDEBAR_OVERHEAD_PX);
+    return Math.max(DESKTOP_IFRAME_MIN_WIDTH, Math.min(DESKTOP_IFRAME_MAX_WIDTH, ideal));
+  }
+  if (
+    typeof screenAvailWidth === 'number' &&
+    Number.isFinite(screenAvailWidth) &&
+    screenAvailWidth > 0
+  ) {
+    const ideal = Math.round(screenAvailWidth - DESKTOP_SIDEBAR_OVERHEAD_PX);
+    return Math.max(DESKTOP_IFRAME_MIN_WIDTH, Math.min(DESKTOP_IFRAME_MAX_WIDTH, ideal));
+  }
+  return DESKTOP_DEFAULT_WIDTH;
+}
+
+export function computeDesktopIframeSize(input: DesktopIframeSizeInput): DesktopIframeSize {
+  return {
+    width: computeDesktopIframeWidth(input.viewportWidth, input.screenAvailWidth),
+    height: computeDesktopIframeHeight(input.screenAvailHeight ?? 0, input.viewportHeight),
+  };
 }
 
 export interface VkBridgeAdapter {
@@ -44,6 +97,7 @@ export interface VkBridgeAdapter {
   callApiMethod(method: string, params: VkApiCallParams): Promise<unknown>;
   storageGet(keys: string[]): Promise<Record<string, string>>;
   storageSet(key: string, value: string): Promise<void>;
+  getConfig(): Promise<VkConfigUpdate | null>;
   subscribeConfig(listener: (cfg: VkConfigUpdate) => void): () => void;
   supports(method: BridgeSupportedMethod): Promise<boolean>;
   resizeWindow(width: number, height: number): Promise<void>;
@@ -102,6 +156,27 @@ function createRealVkBridge(): VkBridgeAdapter {
       await vkBridge.send('VKWebAppStorageSet', { key, value });
     },
 
+    async getConfig(): Promise<VkConfigUpdate | null> {
+      try {
+        const data = (await vkBridge.send('VKWebAppGetConfig')) as {
+          appearance?: AppearanceType;
+          viewport_width?: number;
+          viewport_height?: number;
+          avail_width?: number;
+          avail_height?: number;
+        };
+        return {
+          appearance: data.appearance,
+          viewportWidth: data.viewport_width,
+          viewportHeight: data.viewport_height,
+          availWidth: data.avail_width,
+          availHeight: data.avail_height,
+        };
+      } catch {
+        return null;
+      }
+    },
+
     subscribeConfig(listener: (cfg: VkConfigUpdate) => void): () => void {
       const handler = (event: VKBridgeEvent<AnyReceiveMethodName>) => {
         if (event.detail.type === 'VKWebAppUpdateConfig') {
@@ -109,11 +184,15 @@ function createRealVkBridge(): VkBridgeAdapter {
             appearance?: AppearanceType;
             viewport_width?: number;
             viewport_height?: number;
+            avail_width?: number;
+            avail_height?: number;
           };
           listener({
             appearance: data.appearance,
             viewportWidth: data.viewport_width,
             viewportHeight: data.viewport_height,
+            availWidth: data.avail_width,
+            availHeight: data.avail_height,
           });
         }
       };

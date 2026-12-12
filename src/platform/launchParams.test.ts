@@ -1,6 +1,10 @@
 import { describe, expect, it } from 'vitest';
 import { parseLaunchParams } from './launchParams';
-import { computeDesktopIframeHeight } from './vkBridge';
+import {
+  computeDesktopIframeHeight,
+  computeDesktopIframeSize,
+  computeDesktopIframeWidth,
+} from './vkBridge';
 
 describe('parseLaunchParams', () => {
   it('parses valid VK launch parameters safely', () => {
@@ -30,10 +34,32 @@ describe('parseLaunchParams', () => {
     expect(params.isEmbeddedInVk).toBe(false);
   });
 
-  it('clamps desktop iframe height sensibly across monitor sizes', () => {
+  it('computes desktop iframe size dynamically across small, 1080p, 1440p, and 4K viewports', () => {
+    // Fallback to screen.availHeight when viewportHeight is unavailable
     expect(computeDesktopIframeHeight(1040)).toBe(810);
-    expect(computeDesktopIframeHeight(728)).toBe(600);
-    expect(computeDesktopIframeHeight(1400)).toBe(920);
+    expect(computeDesktopIframeHeight(680)).toBe(500);
+    expect(computeDesktopIframeHeight(1400)).toBe(1170);
     expect(computeDesktopIframeHeight(0)).toBe(800);
+
+    // Prefer live parent viewportHeight over screen.availHeight
+    expect(computeDesktopIframeHeight(1280, 1111)).toBe(959);
+    expect(computeDesktopIframeHeight(1280, 1400)).toBe(1248);
+    expect(computeDesktopIframeHeight(1280, 600)).toBe(500);
+    expect(computeDesktopIframeHeight(1280, 5000)).toBe(3600);
+
+    // Width adapts to viewportWidth (VK clamps to [630, 1000] on desktop_web)
+    expect(computeDesktopIframeWidth(1777)).toBe(1577);
+    expect(computeDesktopIframeWidth(1000)).toBe(800);
+    expect(computeDesktopIframeWidth(750)).toBe(630);
+    expect(computeDesktopIframeWidth()).toBe(1000);
+
+    expect(
+      computeDesktopIframeSize({
+        viewportWidth: 1600,
+        viewportHeight: 1000,
+        screenAvailWidth: 2560,
+        screenAvailHeight: 1440,
+      }),
+    ).toEqual({ width: 1400, height: 848 });
   });
 });

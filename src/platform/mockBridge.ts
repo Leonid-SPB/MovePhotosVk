@@ -309,6 +309,10 @@ export function createMockVkBridge(userId: number): VkBridgeAdapter {
       writeStorage(key, value);
     },
 
+    async getConfig(): Promise<VkConfigUpdate | null> {
+      return null;
+    },
+
     subscribeConfig(listener: (cfg: VkConfigUpdate) => void): () => void {
       const prefersDark =
         typeof window !== 'undefined' &&
