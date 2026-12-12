@@ -52,12 +52,13 @@
 ### 1. Moving photos between personal albums
 
 1. Choose a source album in the **From** dropdown.
-   - Large albums are split into pages of **500 photos**. Use the **`<`** and **`>`** buttons (hold to flip quickly) or jump directly to any page using the page selector.
+   - Large albums are split into pages of **500 photos**. Use the **`<`** and **`>`** buttons (hold to flip quickly) or jump directly to any page using the page selector. The top toolbar stays anchored in place when paging or refreshing.
 2. Select the photos you want to move (see [Fast selection & fullscreen viewing](#3-fast-selection--fullscreen-viewing) for shortcuts).
-3. Choose a destination album in **To** — or click **Create** to make a new album right away.
-   - Newly created albums are **private (visible only to you)** by default so you can organize freely and adjust privacy settings later in VK.
-   - The new album is selected as your destination automatically.
-4. Click **Move** in the bottom action bar and wait for the task to complete.
+3. Choose a destination album — either in the **To** dropdown at the top or **directly from the bottom action bar** without scrolling back up:
+   - If you select photos first while no destination is chosen, the primary button changes to **Choose target…** — tap it (or the **To** selector in the bottom bar) to open the destination picker right over your current scroll position.
+   - The destination picker includes **album search**, quick chips for **Recent albums**, **Save (Export)**, 10,000-photo overflow warnings, and a **Create** button.
+   - Newly created albums are **private (visible only to you)** by default and are automatically selected as your destination; you can adjust privacy settings later in VK.
+4. Click **Move** in the bottom action bar and wait for the task to complete. Live progress and status notices stay docked right above the bottom bar at any scroll position.
 
 > **Good to know:**
 > - VK limits every photo album to **10,000 photos** — the app checks destination capacity before starting.
@@ -86,6 +87,7 @@ Use whichever selection method fits your task:
 - **Visible:** Selects (or deselects) only the photos currently visible on your screen.
 - **Invert (`Inv` on mobile):** Inverts photo selection on the current page — selected photos become unselected, and unselected photos become selected.
 - **Persistent selection across pages:** Marked photos stay selected when switching between pages or during manual/automatic page refreshes. The counter in the bottom action bar shows the global selected count out of the entire album (`selected / total`), and **Move** transfers all selected photos across all pages at once (or the entire album when **All** is enabled).
+- **Quick two-way scrolling (Top ↔ Return):** While scrolled down in a large album, a floating **Top** button appears above the bottom bar to jump back to album selection. Once at the top, a **Return** button appears in its place to jump straight back to the photo row where you left off.
 
 #### Fullscreen Viewer
 
@@ -157,8 +159,8 @@ Click the **magnifying glass** icon in the top-right corner of any thumbnail to 
 ### 6. Saving (exporting) an album to your device
 
 1. Choose a source album in **From**.
-2. Select the photos you want to download (each export saves selected photos from the current page — up to **500 photos** at a time; for larger albums, export page by page).
-3. Choose **Save (Export)** in the **To** dropdown.
+2. Select the photos you want to download (you can select photos across the current and other visited pages; for large albums, exporting page by page or in smaller batches is recommended).
+3. Choose **Save (Export)** in **To** (at the top or in the bottom destination picker).
 4. Click **Save** in the bottom action bar.
 
 - **On desktop browsers**, the app downloads a **ZIP archive** containing:
@@ -173,7 +175,7 @@ Click the **magnifying glass** icon in the top-right corner of any thumbnail to 
 
 #### Controlling long tasks
 
-During moves, reorders, duplicate scans, or exports, a progress card shows live percentage, processed count, and estimated time remaining:
+During moves, reorders, duplicate scans, or exports, a progress card docked right above the bottom action bar shows live percentage, processed count, and estimated time remaining — staying visible even while scrolled down in a large album:
 - **Pause / Resume** — pause and continue anytime without losing progress.
 - **Abort** — stop the operation cleanly (photos already processed stay saved).
 - **Background tabs:** On desktop browsers, long tasks continue running smoothly even while you work in another tab, and the browser tab title displays live `%` progress.

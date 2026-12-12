@@ -5,7 +5,7 @@
 Modern VK Mini App built with React 19, TypeScript, VKUI, and VK Bridge for organizing personal and community photo albums on VK (`vk.ru`).
 
 ### Features
-* **Mass Move Photos:** Move selected photos or entire albums (including from **Saved Photos** and **Wall**), create new private albums inline, and browse large albums in 500-photo pages.
+* **Mass Move Photos:** Move selected photos or entire albums (including from **Saved Photos** and **Wall**), pick or switch destinations directly from the persistent bottom bar (with album search, recent destinations, overflow warnings, and inline private album creation), and browse large albums in 500-photo pages with anchored top controls and two-way scroll bookmarking.
 * **Community Albums:** Manage albums for any VK community where you are an administrator, editor, or moderator.
 * **Filter, Sort & Server Reorder:** Filter by description, date range, likes, or comments; sort by date, likes, comments, random shuffle, or reverse order; persist the new order back to VK by selecting the same regular album in **From** and **To**.
 * **Duplicate Image Search:** Perceptual 2D `dHash` clustering (`0%–8%`, default `2%`) across a single album or all albums, instant threshold re-clustering from cached hashes, and a drag-and-drop **Smart Select Keep Rules** builder (with Older/Newer date toggle and automatic persistence).
