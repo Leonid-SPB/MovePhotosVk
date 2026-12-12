@@ -4,6 +4,7 @@ import {
   applyPhotoFilters,
   applyPhotoSorting,
   computePagesCount,
+  formatPhotoCardCaption,
   getFullCandidateUrls,
   getThumbnailCandidateUrls,
   groupPhotosByDay,
@@ -102,5 +103,48 @@ describe('photos domain helpers', () => {
     const emptyPhoto: VkPhoto = { ...samplePhotos[0]!, sizes: [] };
     expect(getThumbnailCandidateUrls(emptyPhoto)).toEqual([]);
     expect(getFullCandidateUrls(emptyPhoto)).toEqual([]);
+
+    // Larger thumbnail mode prioritizes high-res previews (r/x/q) before p
+    expect(getThumbnailCandidateUrls(photo, true)).toEqual([
+      'https://cdn.vk.ru/x.jpg?sign=2',
+      'https://cdn.vk.ru/p.jpg?sign=3',
+      'https://cdn.vk.ru/s.jpg?sign=1',
+    ]);
+  });
+
+  it('formats caption-first title/description blocks with capping and date fallback', () => {
+    const multiline = makePhoto(
+      10,
+      '2025-05-01T12:00:00Z',
+      1,
+      0,
+      `  ${'T'.repeat(95)}\n\n${'D'.repeat(160)}  `,
+    );
+    const multiCap = formatPhotoCardCaption(multiline);
+    expect(multiCap.isFallback).toBe(false);
+    expect(multiCap.title.length).toBe(80);
+    expect(multiCap.title.endsWith('…')).toBe(true);
+    expect(multiCap.description?.length).toBe(140);
+    expect(multiCap.description?.endsWith('…')).toBe(true);
+
+    const singleLine = makePhoto(11, '2025-05-01T12:00:00Z', 1, 0, '  Beach sunset  ');
+    expect(formatPhotoCardCaption(singleLine)).toEqual({
+      title: 'Beach sunset',
+      description: null,
+      isFallback: false,
+    });
+
+    const empty = makePhoto(12, '2025-05-01T12:00:00Z', 1, 0, '   ');
+    const emptyCap = formatPhotoCardCaption(empty);
+    expect(emptyCap.isFallback).toBe(true);
+    expect(emptyCap.title).toMatch(/^\d{4}\.\d{2}\.\d{2}$/);
+    expect(emptyCap.description).toBeNull();
+
+    const noDate = { ...empty, date: 0 };
+    expect(formatPhotoCardCaption(noDate)).toEqual({
+      title: '#12',
+      description: null,
+      isFallback: true,
+    });
   });
 });

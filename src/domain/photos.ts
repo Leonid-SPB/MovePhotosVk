@@ -2,6 +2,7 @@ import { APP_CONFIG } from '../config/constants';
 import type { FilterCriteria, SortRule, VkPhoto } from './types';
 
 const THUMBNAIL_SIZE_ORDER = ['p', 'q', 'o', 'm', 'r', 'x', 's', 'y', 'z', 'w'];
+const LARGE_THUMBNAIL_SIZE_ORDER = ['r', 'x', 'q', 'p', 'o', 'm', 'y', 'z', 'w', 's'];
 const FULL_SIZE_ORDER = ['w', 'z', 'y', 'x', 'r', 'q', 'p', 'o', 'm', 's'];
 
 function collectOrderedUrls(
@@ -38,8 +39,15 @@ function collectOrderedUrls(
   return urls;
 }
 
-export function getThumbnailCandidateUrls(photo: VkPhoto): string[] {
-  return collectOrderedUrls(photo, THUMBNAIL_SIZE_ORDER, false);
+export function getThumbnailCandidateUrls(
+  photo: VkPhoto,
+  preferLarger: boolean = false,
+): string[] {
+  return collectOrderedUrls(
+    photo,
+    preferLarger ? LARGE_THUMBNAIL_SIZE_ORDER : THUMBNAIL_SIZE_ORDER,
+    false,
+  );
 }
 
 export function getFullCandidateUrls(photo: VkPhoto): string[] {
@@ -94,6 +102,57 @@ export function formatPhotoDate(unixSeconds: number): string {
 export function formatPhotoDay(unixSeconds: number): string {
   const d = new Date(unixSeconds * 1000);
   return `${d.getFullYear()}.${pad2(d.getMonth() + 1)}.${pad2(d.getDate())}`;
+}
+
+export interface PhotoCardCaption {
+  title: string;
+  description: string | null;
+  isFallback: boolean;
+}
+
+const CAPTION_MULTILINE_TITLE_MAX = 80;
+const CAPTION_SINGLE_LINE_MAX = 120;
+const CAPTION_DESCRIPTION_MAX = 140;
+
+function capCaptionText(text: string, maxLen: number): string {
+  if (text.length <= maxLen) return text;
+  return `${text.slice(0, maxLen - 1).trimEnd()}…`;
+}
+
+/**
+ * Formats a photo's caption-first title & capped description block for display under thumbnails:
+ * - Multiline `photo.text`: first non-empty line as bold title, remaining lines as capped description
+ * - Single-line `photo.text`: capped single title line (clamped to 2 lines in CSS)
+ * - Empty `photo.text`: subtle date fallback (or `#id` when date is 0) so grid rows stay tidy
+ */
+export function formatPhotoCardCaption(photo: VkPhoto): PhotoCardCaption {
+  const trimmed = photo.text.trim();
+  if (!trimmed) {
+    return {
+      title: photo.date > 0 ? formatPhotoDay(photo.date) : `#${photo.id}`,
+      description: null,
+      isFallback: true,
+    };
+  }
+
+  const lines = trimmed
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+
+  if (lines.length >= 2) {
+    return {
+      title: capCaptionText(lines[0]!, CAPTION_MULTILINE_TITLE_MAX),
+      description: capCaptionText(lines.slice(1).join(' '), CAPTION_DESCRIPTION_MAX),
+      isFallback: false,
+    };
+  }
+
+  return {
+    title: capCaptionText(lines[0] ?? trimmed, CAPTION_SINGLE_LINE_MAX),
+    description: null,
+    isFallback: false,
+  };
 }
 
 function formatIsoDay(unixSeconds: number): string {

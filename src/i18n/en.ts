@@ -129,6 +129,14 @@ export const en: Record<TranslationKey, string> = {
   filterDupAlbumAll: 'All albums',
   filterResetBtn: 'Reset',
 
+  // View Settings
+  viewSettingsBtn: 'View Settings',
+  viewSettingsTitle: 'View Settings',
+  thumbSizeLabel: 'Thumbnail size',
+  thumbSizeReset: 'Reset thumbnail size to 100%',
+  showPhotoDetailsLabel: 'Captions under photos',
+  showPhotoDetailsDesc: 'Show title and description below thumbnail (or date if empty)',
+
   // Grid states
   emptyNoAlbumTitle: 'Select an album',
   emptyNoAlbumDesc: 'Choose a source album in "From" to browse and select photos.',
@@ -278,6 +286,7 @@ export const en: Record<TranslationKey, string> = {
 
   // Tooltips
   tooltipToggleLanguage: 'Switch interface language (RU / EN)',
+  tooltipViewSettings: 'View settings: thumbnail size and photo captions',
   tooltipUndoHistory: 'History of recent operations & Undo',
   tooltipHelp: 'Open application help',
   tooltipOwnerSelect: 'Choose your personal profile or a community you manage',

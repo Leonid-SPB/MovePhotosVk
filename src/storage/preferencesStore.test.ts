@@ -55,6 +55,8 @@ describe('PreferencesStore', () => {
         version: 1,
         sortRule: 'invalid_rule',
         duplicateSimilarityThreshold: 99,
+        thumbnailScale: 500,
+        showPhotoDetails: 'yes',
         filters: { dateFrom: 'not-a-date', minLikes: -5, textQuery: 'cats' },
       }),
     );
@@ -62,9 +64,25 @@ describe('PreferencesStore', () => {
     expect(parsed).not.toBeNull();
     expect(parsed?.sortRule).toBe('byOrder');
     expect(parsed?.duplicateSimilarityThreshold).toBe(0.02);
+    expect(parsed?.thumbnailScale).toBe(100);
+    expect(parsed?.showPhotoDetails).toBe(false);
     expect(parsed?.filters.dateFrom).toBeNull();
     expect(parsed?.filters.minLikes).toBeNull();
     expect(parsed?.filters.textQuery).toBe('cats');
+  });
+
+  it('persists thumbnailScale and showPhotoDetails display preferences', async () => {
+    const bridge = createMockVkBridge(100001);
+    const store = new PreferencesStore(bridge);
+
+    await store.patch(DEFAULT_PREFERENCES, {
+      thumbnailScale: 160,
+      showPhotoDetails: true,
+    });
+
+    const reloaded = await store.load();
+    expect(reloaded.thumbnailScale).toBe(160);
+    expect(reloaded.showPhotoDetails).toBe(true);
   });
 
   it('persists duplicate keep rule order and date preference in order even under rapid sequential saves', async () => {

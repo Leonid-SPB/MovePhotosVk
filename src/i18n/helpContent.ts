@@ -158,7 +158,7 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
           'Выберите целевой альбом в поле «Куда» наверху или прямо на нижней панели (если фото уже выбраны, нажмите «Выбрать куда…» — откроется окно с поиском, быстрым выбором недавних альбомов и кнопкой «Создать», прокручивать список наверх не нужно).',
           'Нажмите «Переместить» на нижней панели и дождитесь завершения (прогресс и уведомления видны прямо над нижней панелью).',
         ],
-        tip: 'При прокрутке длинного списка справа появляется кнопка «Наверх», а после перехода к шапке — кнопка «Вернуться», чтобы вернуться точно к месту, где вы остановились. Чтобы открыть фото во весь экран, нажмите значок лупы в правом верхнем углу миниатюры (в просмотре можно отмечать фото клавишей «Пробел»).',
+        tip: 'В верхней шапке кнопка «Настройки вида» позволяет менять размер миниатюр (50%–200%) и включать отображение подписей под фото. При прокрутке длинного списка справа появляется кнопка «Наверх», а после перехода к шапке — кнопка «Вернуться», чтобы вернуться точно к месту, где вы остановились. Чтобы открыть фото во весь экран, нажмите значок лупы в правом верхнем углу миниатюры (в просмотре можно отмечать фото клавишей «Пробел»).',
       },
       {
         id: 'move-community',
@@ -341,7 +341,7 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
           'Pick a destination album in "To" at the top or directly from the bottom bar (if photos are already selected, click "Choose target…" to open the picker with search, recent albums, and "Create" — no need to scroll back up).',
           'Click "Move" in the bottom bar and wait for the operation to finish (live progress and status notices stay visible right above the bottom bar).',
         ],
-        tip: 'While scrolled down, use the floating "Top" button to jump to album selection and "Return" to jump right back to where you stopped. Click the magnifying glass on any thumbnail to open fullscreen view (press Space to toggle selection).',
+        tip: 'Use the "View Settings" button in the top header to resize thumbnails (50%–200%) or show photo captions under thumbnails. While scrolled down, use the floating "Top" button to jump to album selection and "Return" to jump right back to where you stopped. Click the magnifying glass on any thumbnail to open fullscreen view (press Space to toggle selection).',
       },
       {
         id: 'move-community',

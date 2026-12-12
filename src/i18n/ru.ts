@@ -127,6 +127,14 @@ export const ru = {
   filterDupAlbumAll: 'Все альбомы',
   filterResetBtn: 'Сбросить',
 
+  // View Settings
+  viewSettingsBtn: 'Настройки вида',
+  viewSettingsTitle: 'Настройки вида',
+  thumbSizeLabel: 'Размер миниатюр',
+  thumbSizeReset: 'Сбросить размер миниатюр на 100%',
+  showPhotoDetailsLabel: 'Подписи под фото',
+  showPhotoDetailsDesc: 'Заголовок и описание под миниатюрой (или дата, если подписи нет)',
+
   // Grid states
   emptyNoAlbumTitle: 'Выберите альбом',
   emptyNoAlbumDesc: 'Выберите исходный альбом в списке «Откуда», чтобы просмотреть и выбрать фотографии.',
@@ -276,6 +284,7 @@ export const ru = {
 
   // Tooltips
   tooltipToggleLanguage: 'Переключить язык интерфейса (RU / EN)',
+  tooltipViewSettings: 'Настройки вида: размер миниатюр и подписи под фото',
   tooltipUndoHistory: 'История последних операций и отмена (Undo)',
   tooltipHelp: 'Открыть справку по работе с приложением',
   tooltipOwnerSelect: 'Выберите свой профиль или сообщество, в котором вы администратор',

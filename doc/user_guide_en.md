@@ -88,6 +88,7 @@ Use whichever selection method fits your task:
 - **Invert (`Inv` on mobile):** Inverts photo selection on the current page — selected photos become unselected, and unselected photos become selected.
 - **Persistent selection across pages:** Marked photos stay selected when switching between pages or during manual/automatic page refreshes. The counter in the bottom action bar shows the global selected count out of the entire album (`selected / total`), and **Move** transfers all selected photos across all pages at once (or the entire album when **All** is enabled).
 - **Quick two-way scrolling (Top ↔ Return):** While scrolled down in a large album, a floating **Top** button appears above the bottom bar to jump back to album selection. Once at the top, a **Return** button appears in its place to jump straight back to the photo row where you left off.
+- **View Settings (thumbnail size & captions):** Click the sliders button (**View Settings**) in the top header to adjust thumbnail size from **50% to 200%** (applies to both the photo grid and duplicate groups) and toggle **captions under photos** (shows the caption title and capped description, or upload date if empty). Preferences are saved automatically.
 
 #### Fullscreen Viewer
 

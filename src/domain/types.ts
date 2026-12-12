@@ -63,6 +63,8 @@ export interface UserPreferencesV1 {
   duplicateKeepRuleOrder: DuplicateKeepCriterion[];
   duplicateKeepDatePreference: DuplicateDatePreference;
   duplicateIncludeWallProfile: boolean;
+  thumbnailScale: number;
+  showPhotoDetails: boolean;
   welcomed: boolean;
   favoriteReminderDismissed: boolean;
   dismissedTips: {

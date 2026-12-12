@@ -13,6 +13,7 @@ interface DuplicateGroupListProps {
   photoIndexOffset?: number;
   selectedIds: number[];
   albumTitleMap: Record<number, string>;
+  thumbnailScale?: number;
   onToggleSelect: (photoId: number, index: number, shiftKey: boolean) => void;
   onZoom: (photo: VkPhoto, flatIndex: number) => void;
 }
@@ -23,11 +24,14 @@ export const DuplicateGroupList = memo(function DuplicateGroupList({
   photoIndexOffset = 0,
   selectedIds,
   albumTitleMap,
+  thumbnailScale = 100,
   onToggleSelect,
   onZoom,
 }: DuplicateGroupListProps) {
   const { t } = useI18n();
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const preferLargerThumb = thumbnailScale >= 130;
+  const isCompactThumbs = thumbnailScale <= 75;
 
   if (groups.length === 0) {
     return (
@@ -46,7 +50,10 @@ export const DuplicateGroupList = memo(function DuplicateGroupList({
 
   return (
     <Div>
-      <div className="mp-dup-groups">
+      <div
+        className={isCompactThumbs ? 'mp-dup-groups mp-photo-grid-wrap--compact' : 'mp-dup-groups'}
+        style={{ ['--mp-thumb-scale' as string]: String(thumbnailScale / 100) }}
+      >
         {groups.map((group, gIdx) => {
           const globalGroupIdx = groupIndexOffset + gIdx;
           return (
@@ -74,6 +81,7 @@ export const DuplicateGroupList = memo(function DuplicateGroupList({
                         index={flatIdx}
                         selected={selectedSet.has(photo.id)}
                         locked={false}
+                        preferLargerThumb={preferLargerThumb}
                         onToggleSelect={onToggleSelect}
                         onZoom={onZoom}
                       />

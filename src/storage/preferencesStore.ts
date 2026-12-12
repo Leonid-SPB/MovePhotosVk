@@ -9,6 +9,14 @@ import type { VkBridgeAdapter } from '../platform/vkBridge';
 import { MAX_SIMILARITY_THRESHOLD } from '../workers/perceptualHash';
 
 export const DEFAULT_SIMILARITY_THRESHOLD = 0.02; // 2%
+export const MIN_THUMBNAIL_SCALE = 50;
+export const MAX_THUMBNAIL_SCALE = 200;
+export const DEFAULT_THUMBNAIL_SCALE = 100;
+
+export function clampThumbnailScale(value: number): number {
+  if (!Number.isFinite(value)) return DEFAULT_THUMBNAIL_SCALE;
+  return Math.max(MIN_THUMBNAIL_SCALE, Math.min(MAX_THUMBNAIL_SCALE, Math.round(value)));
+}
 
 export const DEFAULT_DUPLICATE_KEEP_ORDER: DuplicateKeepCriterion[] = [
   'mostLikes',
@@ -57,6 +65,8 @@ export const DEFAULT_PREFERENCES: UserPreferencesV1 = {
   duplicateKeepRuleOrder: [...DEFAULT_DUPLICATE_KEEP_ORDER],
   duplicateKeepDatePreference: 'older',
   duplicateIncludeWallProfile: false,
+  thumbnailScale: DEFAULT_THUMBNAIL_SCALE,
+  showPhotoDetails: false,
   welcomed: false,
   favoriteReminderDismissed: false,
   dismissedTips: {
@@ -99,6 +109,13 @@ const UserPreferencesV1Schema = z.object({
     .catch([...DEFAULT_DUPLICATE_KEEP_ORDER]),
   duplicateKeepDatePreference: z.enum(['older', 'newer']).catch('older'),
   duplicateIncludeWallProfile: z.boolean().catch(false),
+  thumbnailScale: z
+    .number()
+    .min(MIN_THUMBNAIL_SCALE)
+    .max(MAX_THUMBNAIL_SCALE)
+    .transform((n) => clampThumbnailScale(n))
+    .catch(DEFAULT_THUMBNAIL_SCALE),
+  showPhotoDetails: z.boolean().catch(false),
   welcomed: z.boolean().catch(false),
   favoriteReminderDismissed: z.boolean().catch(false),
   dismissedTips: z

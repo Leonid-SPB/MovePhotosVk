@@ -15,6 +15,8 @@ interface PhotoGridProps {
   hasSourceAlbum: boolean;
   loading: boolean;
   loadingProgress: LoadingProgress | null;
+  thumbnailScale?: number;
+  showPhotoDetails?: boolean;
   stickyLoader?: boolean;
   bottomInset?: number;
   onCancelLoad?: () => void;
@@ -31,6 +33,8 @@ export const PhotoGrid = memo(function PhotoGrid({
   hasSourceAlbum,
   loading,
   loadingProgress,
+  thumbnailScale = 100,
+  showPhotoDetails = false,
   stickyLoader = false,
   bottomInset = 58,
   onCancelLoad,
@@ -40,6 +44,14 @@ export const PhotoGrid = memo(function PhotoGrid({
 }: PhotoGridProps) {
   const { t } = useI18n();
   const selectedSet = useMemo(() => new Set(selectedIds), [selectedIds]);
+  const preferLargerThumb = thumbnailScale >= 130;
+  const isCompactThumbs = thumbnailScale <= 75;
+  const gridWrapClassName = isCompactThumbs
+    ? 'mp-photo-grid-wrap mp-photo-grid-wrap--compact'
+    : 'mp-photo-grid-wrap';
+  const gridWrapStyle = {
+    ['--mp-thumb-scale' as string]: String(thumbnailScale / 100),
+  };
 
   const cardElementsRef = useRef<Map<number, HTMLDivElement>>(new Map());
   const visibleIdsSetRef = useRef<Set<number>>(new Set());
@@ -160,7 +172,7 @@ export const PhotoGrid = memo(function PhotoGrid({
     let runningIndex = 0;
 
     return (
-      <Div className="mp-photo-grid-wrap">
+      <Div className={gridWrapClassName} style={gridWrapStyle}>
         {dayGroups.map((group) => (
           <section key={group.day} aria-label={group.day}>
             <div className="mp-date-divider">
@@ -177,6 +189,8 @@ export const PhotoGrid = memo(function PhotoGrid({
                     index={idx}
                     selected={allSelected || selectedSet.has(photo.id)}
                     locked={allSelected}
+                    preferLargerThumb={preferLargerThumb}
+                    showDetails={showPhotoDetails}
                     onToggleSelect={onToggleSelect}
                     onZoom={onZoom}
                     registerCardRef={registerCardRef}
@@ -191,7 +205,7 @@ export const PhotoGrid = memo(function PhotoGrid({
   }
 
   return (
-    <Div className="mp-photo-grid-wrap">
+    <Div className={gridWrapClassName} style={gridWrapStyle}>
       <div className="mp-photo-grid">
         {photos.map((photo, index) => (
           <PhotoCard
@@ -200,6 +214,8 @@ export const PhotoGrid = memo(function PhotoGrid({
             index={index}
             selected={allSelected || selectedSet.has(photo.id)}
             locked={allSelected}
+            preferLargerThumb={preferLargerThumb}
+            showDetails={showPhotoDetails}
             onToggleSelect={onToggleSelect}
             onZoom={onZoom}
             registerCardRef={registerCardRef}

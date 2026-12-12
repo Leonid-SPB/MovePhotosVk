@@ -30,7 +30,11 @@ import type {
   VkPhoto,
 } from '../domain/types';
 import type { AppRuntime } from '../services/runtime';
-import { DEFAULT_FILTERS, DEFAULT_PREFERENCES } from '../storage/preferencesStore';
+import {
+  clampThumbnailScale,
+  DEFAULT_FILTERS,
+  DEFAULT_PREFERENCES,
+} from '../storage/preferencesStore';
 import type { DuplicateScanCache } from '../tasks/runners/duplicateScanRunner';
 
 export interface LoadingProgress {
@@ -109,6 +113,14 @@ interface WorkspaceState {
       includeWallProfile: boolean;
     }>,
   ) => Promise<void>;
+  updateDisplayPreferences: (
+    runtime: AppRuntime,
+    settings: Partial<{
+      thumbnailScale: number;
+      showPhotoDetails: boolean;
+    }>,
+    options?: { debounceMs?: number },
+  ) => Promise<void>;
   resetOrderToAlbumDefault: (runtime: AppRuntime) => Promise<void>;
   markWelcomed: (runtime: AppRuntime) => Promise<void>;
   dismissFavoriteReminder: (runtime: AppRuntime) => Promise<void>;
@@ -127,6 +139,14 @@ interface WorkspaceState {
 }
 
 let activePhotoLoadController: AbortController | null = null;
+let displayPrefsSaveTimer: ReturnType<typeof setTimeout> | null = null;
+
+function clearDisplayPrefsSaveTimer(): void {
+  if (displayPrefsSaveTimer !== null) {
+    clearTimeout(displayPrefsSaveTimer);
+    displayPrefsSaveTimer = null;
+  }
+}
 
 function cancelActivePhotoLoad(): AbortController {
   activePhotoLoadController?.abort();
@@ -372,6 +392,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
     runtime: AppRuntime,
     partial: Partial<UserPreferencesV1>,
   ): Promise<UserPreferencesV1> {
+    clearDisplayPrefsSaveTimer();
     const current = get().preferences;
     const next: UserPreferencesV1 = {
       ...current,
@@ -893,6 +914,32 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
       await applyPreferencesPatch(runtime, partial);
     },
 
+    async updateDisplayPreferences(runtime, settings, options) {
+      const partial: Partial<UserPreferencesV1> = {};
+      if (settings.thumbnailScale !== undefined) {
+        partial.thumbnailScale = clampThumbnailScale(settings.thumbnailScale);
+      }
+      if (settings.showPhotoDetails !== undefined) {
+        partial.showPhotoDetails = settings.showPhotoDetails;
+      }
+      if (Object.keys(partial).length === 0) return;
+
+      const debounceMs = options?.debounceMs ?? 0;
+      if (debounceMs > 0) {
+        const current = get().preferences;
+        const next: UserPreferencesV1 = { ...current, ...partial };
+        set({ preferences: next });
+        clearDisplayPrefsSaveTimer();
+        displayPrefsSaveTimer = setTimeout(() => {
+          displayPrefsSaveTimer = null;
+          void runtime.preferencesStore.save(get().preferences);
+        }, debounceMs);
+        return;
+      }
+
+      await applyPreferencesPatch(runtime, partial);
+    },
+
     async resetOrderToAlbumDefault(runtime) {
       const isSaved = get().srcAlbum === SERVICE_ALBUM_IDS.SAVED;
       await applyPreferencesPatch(
@@ -1003,6 +1050,7 @@ export const useWorkspaceStore = create<WorkspaceState>((set, get) => {
 
     resetStore() {
       cancelActivePhotoLoad();
+      clearDisplayPrefsSaveTimer();
       set({ ...INITIAL_STATE, filters: { ...DEFAULT_FILTERS } });
     },
   };

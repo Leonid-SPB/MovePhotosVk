@@ -154,4 +154,66 @@ describe('PhotoCard preview fallback', () => {
     expect(title.length).toBe(200);
     expect(title.endsWith('…')).toBe(true);
   });
+
+  it('renders capped title/description or date fallback under thumbnail when showDetails is enabled and upgrades preview size when preferLargerThumb is true', () => {
+    const photo = {
+      ...makePhoto([
+        { type: 'p', url: 'https://cdn.vk.ru/p.jpg', width: 200, height: 150 },
+        { type: 'r', url: 'https://cdn.vk.ru/r.jpg', width: 510, height: 382 },
+      ]),
+      text: 'Mountain Trip\nSecond line with details about the hike',
+    };
+
+    const { rerender } = render(
+      <I18nProvider initialLanguage="ru">
+        <PhotoCard
+          photo={photo}
+          index={0}
+          selected={false}
+          locked={false}
+          showDetails={false}
+          preferLargerThumb={false}
+          onToggleSelect={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole('img')).toHaveAttribute('src', 'https://cdn.vk.ru/p.jpg');
+    expect(screen.queryByText('Mountain Trip')).not.toBeInTheDocument();
+
+    rerender(
+      <I18nProvider initialLanguage="ru">
+        <PhotoCard
+          photo={photo}
+          index={0}
+          selected={false}
+          locked={false}
+          showDetails={true}
+          preferLargerThumb={true}
+          onToggleSelect={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByRole('img')).toHaveAttribute('src', 'https://cdn.vk.ru/r.jpg');
+    expect(screen.getByText('Mountain Trip')).toBeInTheDocument();
+    expect(screen.getByText('Second line with details about the hike')).toBeInTheDocument();
+
+    // Empty text falls back to date line
+    rerender(
+      <I18nProvider initialLanguage="ru">
+        <PhotoCard
+          photo={{ ...photo, text: '' }}
+          index={0}
+          selected={false}
+          locked={false}
+          showDetails={true}
+          preferLargerThumb={false}
+          onToggleSelect={vi.fn()}
+        />
+      </I18nProvider>,
+    );
+
+    expect(screen.getByText(/^\d{4}\.\d{2}\.\d{2}$/)).toBeInTheDocument();
+  });
 });

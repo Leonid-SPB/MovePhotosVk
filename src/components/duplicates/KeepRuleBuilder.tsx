@@ -100,36 +100,40 @@ export function KeepRuleBuilder({
               <span className="mp-rule-badge" aria-hidden="true">
                 {idx + 1}
               </span>
-              <div className="mp-rule-text">
-                <Text weight="2">{meta.title}</Text>
-                <Footnote className="mp-rule-desc">{meta.desc}</Footnote>
-              </div>
-              {criterion === 'oldest' && (
-                <div
-                  className="mp-rule-date-toggle"
-                  role="group"
-                  aria-label={t('dupKeepOldest')}
-                  onClick={(e) => e.stopPropagation()}
-                  onMouseDown={(e) => e.stopPropagation()}
-                >
-                  <button
-                    type="button"
-                    aria-pressed={datePreference === 'older'}
-                    className={`mp-rule-toggle-btn ${datePreference === 'older' ? 'mp-rule-toggle-btn--active' : ''}`}
-                    onClick={() => onDatePreferenceChange('older')}
-                  >
-                    {t('dupKeepDateOlder')}
-                  </button>
-                  <button
-                    type="button"
-                    aria-pressed={datePreference === 'newer'}
-                    className={`mp-rule-toggle-btn ${datePreference === 'newer' ? 'mp-rule-toggle-btn--active' : ''}`}
-                    onClick={() => onDatePreferenceChange('newer')}
-                  >
-                    {t('dupKeepDateNewer')}
-                  </button>
+              <div className="mp-rule-main">
+                <div className="mp-rule-text">
+                  <Text weight="2" className="mp-rule-title">
+                    {meta.title}
+                  </Text>
+                  <Footnote className="mp-rule-desc">{meta.desc}</Footnote>
                 </div>
-              )}
+                {criterion === 'oldest' && (
+                  <div
+                    className="mp-rule-date-toggle"
+                    role="group"
+                    aria-label={t('dupKeepOldest')}
+                    onClick={(e) => e.stopPropagation()}
+                    onMouseDown={(e) => e.stopPropagation()}
+                  >
+                    <button
+                      type="button"
+                      aria-pressed={datePreference === 'older'}
+                      className={`mp-rule-toggle-btn ${datePreference === 'older' ? 'mp-rule-toggle-btn--active' : ''}`}
+                      onClick={() => onDatePreferenceChange('older')}
+                    >
+                      {t('dupKeepDateOlder')}
+                    </button>
+                    <button
+                      type="button"
+                      aria-pressed={datePreference === 'newer'}
+                      className={`mp-rule-toggle-btn ${datePreference === 'newer' ? 'mp-rule-toggle-btn--active' : ''}`}
+                      onClick={() => onDatePreferenceChange('newer')}
+                    >
+                      {t('dupKeepDateNewer')}
+                    </button>
+                  </div>
+                )}
+              </div>
               <div className="mp-rule-arrows">
                 <IconButton
                   aria-label={`${t('dupRuleMoveUp')}: ${meta.title}`}
@@ -162,7 +166,9 @@ export function KeepRuleBuilder({
           ✓
         </span>
         <div className="mp-rule-text">
-          <Text weight="2">{t('dupKeepFirst')}</Text>
+          <Text weight="2" className="mp-rule-title">
+            {t('dupKeepFirst')}
+          </Text>
           <Footnote className="mp-rule-desc">{t('dupKeepFirstDesc')}</Footnote>
         </div>
       </div>

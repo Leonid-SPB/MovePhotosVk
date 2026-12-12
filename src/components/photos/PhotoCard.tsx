@@ -1,6 +1,6 @@
 import { memo, useEffect, useMemo, useRef, useState } from 'react';
 import { Icon16SearchOutline, Icon28PictureOutline } from '@vkontakte/icons';
-import { getThumbnailCandidateUrls } from '../../domain/photos';
+import { formatPhotoCardCaption, getThumbnailCandidateUrls } from '../../domain/photos';
 import type { VkPhoto } from '../../domain/types';
 import { useI18n } from '../../i18n';
 
@@ -13,6 +13,8 @@ interface PhotoCardProps {
   index: number;
   selected: boolean;
   locked: boolean;
+  preferLargerThumb?: boolean;
+  showDetails?: boolean;
   onToggleSelect: (photoId: number, index: number, shiftKey: boolean) => void;
   onZoom?: (photo: VkPhoto, index: number) => void;
   registerCardRef?: (photoId: number, el: HTMLDivElement | null) => void;
@@ -23,19 +25,22 @@ export const PhotoCard = memo(function PhotoCard({
   index,
   selected,
   locked,
+  preferLargerThumb = false,
+  showDetails = false,
   onToggleSelect,
   onZoom,
   registerCardRef,
 }: PhotoCardProps) {
   const { t } = useI18n();
-  const [prevPhotoId, setPrevPhotoId] = useState(photo.id);
+  const [prevThumbKey, setPrevThumbKey] = useState(`${photo.id}:${preferLargerThumb ? 'L' : 'S'}`);
   const [candidateIdx, setCandidateIdx] = useState(0);
   const longPressTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const touchStartRef = useRef<{ x: number; y: number } | null>(null);
   const longPressTriggeredRef = useRef(false);
 
-  if (photo.id !== prevPhotoId) {
-    setPrevPhotoId(photo.id);
+  const thumbKey = `${photo.id}:${preferLargerThumb ? 'L' : 'S'}`;
+  if (thumbKey !== prevThumbKey) {
+    setPrevThumbKey(thumbKey);
     setCandidateIdx(0);
   }
 
@@ -55,8 +60,16 @@ export const PhotoCard = memo(function PhotoCard({
     touchStartRef.current = null;
   };
 
-  const candidateUrls = useMemo(() => getThumbnailCandidateUrls(photo), [photo]);
+  const candidateUrls = useMemo(
+    () => getThumbnailCandidateUrls(photo, preferLargerThumb),
+    [photo, preferLargerThumb],
+  );
   const currentSrc = candidateUrls[candidateIdx];
+
+  const cardCaption = useMemo(
+    () => (showDetails ? formatPhotoCardCaption(photo) : null),
+    [photo, showDetails],
+  );
 
   const trimmedCaption = photo.text.trim();
   const captionSnippet = trimmedCaption
@@ -78,6 +91,7 @@ export const PhotoCard = memo(function PhotoCard({
         'mp-photo-card',
         selected ? 'mp-photo-card--selected' : '',
         locked ? 'mp-photo-card--locked' : '',
+        showDetails ? 'mp-photo-card--with-details' : '',
       ]
         .filter(Boolean)
         .join(' ')}
@@ -123,45 +137,66 @@ export const PhotoCard = memo(function PhotoCard({
         }
       }}
     >
-      {currentSrc ? (
-        <img
-          className="mp-photo-img"
-          src={currentSrc}
-          alt={captionSnippet ?? `Photo ${photo.id}`}
-          loading="lazy"
-          decoding="async"
-          onError={() => {
-            setCandidateIdx((idx) => idx + 1);
-          }}
-        />
-      ) : (
-        <div className="mp-photo-fallback" role="img" aria-label={t('photoPreviewUnavailable')}>
-          <Icon28PictureOutline width={32} height={32} className="mp-photo-fallback-icon" />
-          <span className="mp-photo-fallback-label">{t('photoPreviewUnavailable')}</span>
-          <span className="mp-photo-fallback-id">#{photo.id}</span>
+      <div className="mp-photo-thumb">
+        {currentSrc ? (
+          <img
+            className="mp-photo-img"
+            src={currentSrc}
+            alt={captionSnippet ?? `Photo ${photo.id}`}
+            loading="lazy"
+            decoding="async"
+            onError={() => {
+              setCandidateIdx((idx) => idx + 1);
+            }}
+          />
+        ) : (
+          <div className="mp-photo-fallback" role="img" aria-label={t('photoPreviewUnavailable')}>
+            <Icon28PictureOutline width={32} height={32} className="mp-photo-fallback-icon" />
+            <span className="mp-photo-fallback-label">{t('photoPreviewUnavailable')}</span>
+            <span className="mp-photo-fallback-id">#{photo.id}</span>
+          </div>
+        )}
+
+        <span className="mp-photo-likes">❤ {photo.likes.count}</span>
+
+        {onZoom && (
+          <button
+            type="button"
+            className="mp-photo-zoom-btn"
+            aria-label={t('zoomPhotoLabel')}
+            title={t('zoomPhotoLabel')}
+            onClick={(e) => {
+              e.stopPropagation();
+              onZoom(photo, index);
+            }}
+          >
+            <Icon16SearchOutline />
+          </button>
+        )}
+
+        <span className="mp-photo-check" aria-hidden="true">
+          {selected ? '✓' : ''}
+        </span>
+      </div>
+
+      {cardCaption && (
+        <div className="mp-photo-details">
+          <div
+            className={
+              cardCaption.isFallback
+                ? 'mp-photo-details-title mp-photo-details-title--muted'
+                : cardCaption.description
+                  ? 'mp-photo-details-title mp-photo-details-title--single'
+                  : 'mp-photo-details-title'
+            }
+          >
+            {cardCaption.title}
+          </div>
+          {cardCaption.description && (
+            <div className="mp-photo-details-desc">{cardCaption.description}</div>
+          )}
         </div>
       )}
-
-      <span className="mp-photo-likes">❤ {photo.likes.count}</span>
-
-      {onZoom && (
-        <button
-          type="button"
-          className="mp-photo-zoom-btn"
-          aria-label={t('zoomPhotoLabel')}
-          title={t('zoomPhotoLabel')}
-          onClick={(e) => {
-            e.stopPropagation();
-            onZoom(photo, index);
-          }}
-        >
-          <Icon16SearchOutline />
-        </button>
-      )}
-
-      <span className="mp-photo-check" aria-hidden="true">
-        {selected ? '✓' : ''}
-      </span>
     </div>
   );
 });

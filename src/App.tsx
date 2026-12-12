@@ -17,6 +17,7 @@ import {
   PanelHeader,
   PanelHeaderButton,
   Placeholder,
+  Popover,
   ScreenSpinner,
   Separator,
   SplitCol,
@@ -37,6 +38,7 @@ import {
   Icon24GlobeOutline,
   Icon24HelpOutline,
   Icon24HistoryBackwardOutline,
+  Icon24SlidersVerticalOutline,
   Icon28ErrorCircleOutline,
   Icon28FavoriteOutline,
   Icon28HelpOutline,
@@ -66,6 +68,11 @@ import {
 import { PaginationBar } from './components/photos/PaginationBar';
 import { PhotoGrid } from './components/photos/PhotoGrid';
 import { SelectionToolbar } from './components/photos/SelectionToolbar';
+import {
+  VIEW_SETTINGS_MODAL_ID,
+  ViewSettingsContent,
+  ViewSettingsModal,
+} from './components/photos/ViewSettings';
 import { ResumeCheckpointBanner } from './components/tasks/ResumeCheckpointBanner';
 import { TaskProgressCard } from './components/tasks/TaskProgressCard';
 import {
@@ -238,6 +245,7 @@ function AppContent({
     onConfirm: () => void;
   } | null>(null);
   const [activeModal, setActiveModal] = useState<string | null>(null);
+  const [viewPopoverOpen, setViewPopoverOpen] = useState(false);
   const [lightboxState, setLightboxState] = useState<{ open: boolean; index: number }>({
     open: false,
     index: 0,
@@ -1184,6 +1192,30 @@ function AppContent({
     [runtime, store],
   );
 
+  const thumbnailScale = store.preferences.thumbnailScale;
+  const showPhotoDetails = store.preferences.showPhotoDetails;
+  const hasCustomViewSettings = thumbnailScale !== 100 || showPhotoDetails;
+
+  const handleThumbnailScaleChange = useCallback(
+    (scale: number, immediate = false) => {
+      if (!runtime) return;
+      void store.updateDisplayPreferences(
+        runtime,
+        { thumbnailScale: scale },
+        { debounceMs: immediate ? 0 : 250 },
+      );
+    },
+    [runtime, store],
+  );
+
+  const handleShowPhotoDetailsChange = useCallback(
+    (show: boolean) => {
+      if (!runtime) return;
+      void store.updateDisplayPreferences(runtime, { showPhotoDetails: show });
+    },
+    [runtime, store],
+  );
+
   const isLoading = bootPhase === 'init' || bootPhase === 'auth';
 
   const modal = (
@@ -1277,8 +1309,60 @@ function AppContent({
         onClose={() => setActiveModal(null)}
         onOpenLink={(url) => bridge.openLink(url)}
       />
+      <ViewSettingsModal
+        id={VIEW_SETTINGS_MODAL_ID}
+        thumbnailScale={thumbnailScale}
+        showPhotoDetails={showPhotoDetails}
+        onChangeScale={handleThumbnailScaleChange}
+        onChangeShowDetails={handleShowPhotoDetailsChange}
+        onClose={() => setActiveModal(null)}
+      />
     </ModalRoot>
   );
+
+  const viewSettingsHeaderButton =
+    bootPhase === 'ready' ? (
+      isMobileLayout ? (
+        <PanelHeaderButton
+          aria-label={t('viewSettingsBtn')}
+          title={t('tooltipViewSettings')}
+          className={hasCustomViewSettings ? 'mp-header-btn--active' : undefined}
+          onClick={() => setActiveModal(VIEW_SETTINGS_MODAL_ID)}
+        >
+          <span className="mp-header-actions mp-header-view-icon">
+            <Icon24SlidersVerticalOutline />
+            {hasCustomViewSettings && <span className="mp-header-active-dot" aria-hidden="true" />}
+          </span>
+        </PanelHeaderButton>
+      ) : (
+        <Popover
+          trigger="click"
+          placement="bottom-end"
+          shown={viewPopoverOpen}
+          onShownChange={setViewPopoverOpen}
+          className="mp-view-settings-popover"
+          content={
+            <ViewSettingsContent
+              thumbnailScale={thumbnailScale}
+              showPhotoDetails={showPhotoDetails}
+              onChangeScale={handleThumbnailScaleChange}
+              onChangeShowDetails={handleShowPhotoDetailsChange}
+            />
+          }
+        >
+          <PanelHeaderButton
+            aria-label={t('viewSettingsBtn')}
+            title={t('tooltipViewSettings')}
+            className={hasCustomViewSettings ? 'mp-header-btn--active' : undefined}
+          >
+            <span className="mp-header-actions mp-header-view-icon">
+              <Icon24SlidersVerticalOutline />
+              {hasCustomViewSettings && <span className="mp-header-active-dot" aria-hidden="true" />}
+            </span>
+          </PanelHeaderButton>
+        </Popover>
+      )
+    ) : null;
 
   const undoHeaderButton =
     bootPhase === 'ready' ? (
@@ -1331,9 +1415,17 @@ function AppContent({
             <PanelHeader
               className="mp-panel-header"
               fixed={false}
-              before={undoHeaderButton ?? undefined}
+              before={
+                undoHeaderButton || (isMobileLayout && viewSettingsHeaderButton) ? (
+                  <div className="mp-header-actions">
+                    {undoHeaderButton}
+                    {isMobileLayout && viewSettingsHeaderButton}
+                  </div>
+                ) : undefined
+              }
               after={
                 <div className="mp-header-actions">
+                  {!isMobileLayout && viewSettingsHeaderButton}
                   {languageHeaderButton}
                   {helpHeaderButton}
                 </div>
@@ -1579,6 +1671,7 @@ function AppContent({
                         photoIndexOffset={currentDuplicatePage?.photoIndexOffset ?? 0}
                         selectedIds={store.selectedIds}
                         albumTitleMap={albumTitleMap}
+                        thumbnailScale={thumbnailScale}
                         onToggleSelect={store.toggleSelectPhoto}
                         onZoom={handleZoomPhoto}
                       />
@@ -1591,6 +1684,8 @@ function AppContent({
                         hasSourceAlbum={store.srcAlbum !== VIRTUAL_ALBUM_IDS.NONE}
                         loading={store.loadingPhotos}
                         loadingProgress={store.loadingProgress}
+                        thumbnailScale={thumbnailScale}
+                        showPhotoDetails={showPhotoDetails}
                         stickyLoader={store.pagesCount > 1 || lockedGalleryHeight !== null}
                         bottomInset={bottomDockHeight}
                         onCancelLoad={store.cancelPhotoLoad}

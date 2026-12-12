@@ -3,6 +3,7 @@ import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { App } from './App';
 import { createMockVkBridge } from './platform/mockBridge';
 import type { LaunchParams } from './platform/launchParams';
+import { PreferencesStore } from './storage/preferencesStore';
 import { resetRecentDestinationsMemory } from './storage/recentDestinations';
 import { useWorkspaceStore } from './store/useWorkspaceStore';
 
@@ -862,4 +863,73 @@ describe('App Phase 4 & 5 workspace', () => {
       expect(screen.getByRole('combobox', { name: 'Страница' })).toHaveValue('1 / 2');
     });
   }, 15000);
+
+  it('opens View Settings popover on desktop, toggles photo captions, applies thumbnail scale, and opens modal on mobile', async () => {
+    const bridge = createMockVkBridge(100001);
+    const { container, unmount } = render(
+      <App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />,
+    );
+
+    await selectCustomOption('Откуда', /Archive/);
+    await waitFor(() => {
+      expect(screen.getAllByRole('checkbox').length).toBe(5);
+    });
+
+    // Open desktop View Settings popover from PanelHeader
+    const viewBtn = screen.getByRole('button', { name: 'Настройки вида' });
+    fireEvent.click(viewBtn);
+
+    expect(await screen.findByText('Размер миниатюр')).toBeInTheDocument();
+    const detailsSwitch = screen.getByLabelText('Подписи под фото');
+    expect(detailsSwitch).not.toBeChecked();
+
+    // Toggle photo captions on -> cards show details block and preference persists
+    fireEvent.click(detailsSwitch);
+    await waitFor(() => {
+      expect(container.querySelectorAll('.mp-photo-details').length).toBe(5);
+    });
+
+    await waitFor(async () => {
+      const stored = await bridge.storageGet(['mp4_prefs_v1']);
+      const parsed = JSON.parse(stored.mp4_prefs_v1 ?? '{}') as {
+        showPhotoDetails?: boolean;
+      };
+      expect(parsed.showPhotoDetails).toBe(true);
+    });
+
+    // Adjust thumbnail scale -> compact mode activates at <= 75% and 100% reset button restores default
+    await useWorkspaceStore.getState().updateDisplayPreferences(
+      { preferencesStore: new PreferencesStore(bridge) } as never,
+      { thumbnailScale: 60 },
+    );
+
+    await waitFor(() => {
+      const gridWrap = container.querySelector('.mp-photo-grid-wrap') as HTMLElement;
+      expect(gridWrap).toHaveClass('mp-photo-grid-wrap--compact');
+      expect(gridWrap.style.getPropertyValue('--mp-thumb-scale')).toBe('0.6');
+      expect(screen.getByRole('button', { name: 'Сбросить размер миниатюр на 100%' })).toBeInTheDocument();
+    });
+
+    fireEvent.click(screen.getByRole('button', { name: 'Сбросить размер миниатюр на 100%' }));
+    await waitFor(() => {
+      const gridWrap = container.querySelector('.mp-photo-grid-wrap') as HTMLElement;
+      expect(gridWrap).not.toHaveClass('mp-photo-grid-wrap--compact');
+      expect(gridWrap.style.getPropertyValue('--mp-thumb-scale')).toBe('1');
+    });
+
+    // Mobile opens View Settings as a ModalPage
+    unmount();
+    useWorkspaceStore.getState().resetStore();
+    render(
+      <App
+        bridgeOverride={createMockVkBridge(100001)}
+        launchParamsOverride={{ ...mockLaunchParams, vkPlatform: 'mobile_android' }}
+      />,
+    );
+
+    const mobileViewBtn = await screen.findByRole('button', { name: 'Настройки вида' });
+    fireEvent.click(mobileViewBtn);
+    expect(await screen.findByText('Размер миниатюр')).toBeInTheDocument();
+    expect(screen.getByLabelText('Подписи под фото')).toBeInTheDocument();
+  });
 });
