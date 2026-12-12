@@ -1,21 +1,17 @@
-import { APP_CONFIG, SERVICE_ALBUM_IDS } from '../config/constants';
+import { APP_CONFIG } from '../config/constants';
 import type { VkApiEndpoints } from '../api/endpoints';
+import { isIrreversibleServiceAlbum } from '../domain/albums';
 import type { MovedPhotoRecord, TaskCheckpoint, UndoRecord } from '../domain/types';
 import type { TaskDb } from '../storage/taskDb';
 import type { TaskEngine, TaskSnapshot } from './taskEngine';
 
-const NON_REVERSIBLE_SOURCE_ALBUMS = new Set<number>([
-  SERVICE_ALBUM_IDS.SAVED,
-  SERVICE_ALBUM_IDS.PROFILE,
-  SERVICE_ALBUM_IDS.TAGGED,
-]);
-
 /**
- * VK API `photos.move` cannot move photos back into Saved (-15), Profile (-6), or Tagged (-9000).
- * Regular albums (> 0) and User Wall (-7) are valid move targets and therefore reversible.
+ * VK API `photos.move` cannot move photos back into Saved (-15), Profile (-6),
+ * Tagged (-9000), or Community Wall (-7 when ownerId < 0).
+ * Regular albums (> 0) and Personal Wall (-7 when ownerId > 0) are reversible.
  */
-export function isAlbumMoveReversible(fromAlbumId: number): boolean {
-  return !NON_REVERSIBLE_SOURCE_ALBUMS.has(fromAlbumId);
+export function isAlbumMoveReversible(fromAlbumId: number, ownerId?: number): boolean {
+  return !isIrreversibleServiceAlbum(fromAlbumId, ownerId);
 }
 
 /**
@@ -33,7 +29,7 @@ export function createMoveUndoRecord(params: {
   }
 
   const reversibleItems = params.movedItems.filter((item) =>
-    isAlbumMoveReversible(item.fromAlbumId),
+    isAlbumMoveReversible(item.fromAlbumId, params.ownerId),
   );
   const nonReversibleCount = params.movedItems.length - reversibleItems.length;
   const reversible = reversibleItems.length > 0;
@@ -122,7 +118,7 @@ async function runUndoMoveBatches(params: {
   label: string;
 }): Promise<UndoExecutionResult> {
   const remainingQueue: MovedPhotoRecord[] = params.initialRemainingItems.filter((item) =>
-    isAlbumMoveReversible(item.fromAlbumId),
+    isAlbumMoveReversible(item.fromAlbumId, params.ownerId),
   );
   let restoredCount = params.initialRestoredCount;
   const failedIds = [...params.initialFailedIds];

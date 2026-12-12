@@ -71,7 +71,7 @@
    - Every community where you are an administrator, editor, or moderator appears in this list.
 2. Select **From** and **To** albums, pick your photos, and move, sort, scan for duplicates, or export just like with personal albums.
 
-> **Tip:** If you just created or renamed an album directly on VK, click the refresh button (circular arrow) next to **Album Owner** to reload the latest album list and photo counts.
+> **Tip:** Community wall photos appear under **From** as the community wall album. Due to VK restrictions, moving photos out of community service albums (wall and community profile photos) cannot be undone, and VK may block moving the active community avatar. If you just created or renamed an album directly on VK, click the refresh button (circular arrow) next to **Album Owner** to reload the latest album list and photo counts.
 
 ---
 
@@ -194,8 +194,8 @@ Click the clock/history button in the **top-left corner** (**History / Undo**):
 **Why can't I move photos from my personal profile to a community (or vice versa)?**  
 VK only allows moving photos between albums belonging to the same owner — either within your personal profile or within the same community.
 
-**Why can't I move photos back into "Saved Photos" or undo a move out of it?**  
-Saved Photos is a special VK service album. VK allows moving photos out of Saved Photos into regular albums, but does not allow moving photos back in. In History, these entries are marked with a **Locked** icon. If a Duplicates move included both regular albums and Saved Photos, Undo restores all photos from regular albums and skips the Saved Photos items.
+**Why can't I move photos back into service albums ("Saved Photos", Community Wall, Community Profile) or undo a move out of them?**  
+VK allows moving photos *out* of Saved Photos, Community Wall, and Community Profile albums into regular albums, but blocks moving photos *back* into them. In History, these entries are marked with a **Locked** icon. VK may also prevent moving the active community avatar photo. Personal Wall photos can be moved back. If a Duplicates move included both regular and irreversible service albums, Undo restores all photos from regular albums and skips the non-reversible ones.
 
 **Why can't I reorder "Saved Photos" or "Wall Photos"?**  
 VK only supports reordering photos in regular albums. Service albums (Saved Photos, Wall Photos, Profile Photos) cannot be reordered.

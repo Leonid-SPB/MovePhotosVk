@@ -9,6 +9,29 @@ export type SourceAlbumSelection = number | typeof VIRTUAL_ALBUM_IDS.NONE | type
 export type DestAlbumSelection = number | typeof VIRTUAL_ALBUM_IDS.NONE | typeof VIRTUAL_ALBUM_IDS.EXPORT;
 export type PrimaryActionMode = 'none' | 'move' | 'reorder' | 'export';
 
+const ALWAYS_IRREVERSIBLE_SERVICE_ALBUMS = new Set<number>([
+  SERVICE_ALBUM_IDS.SAVED,
+  SERVICE_ALBUM_IDS.PROFILE,
+  SERVICE_ALBUM_IDS.TAGGED,
+]);
+
+/**
+ * Returns true if VK API `photos.move` cannot move photos back into `albumId`
+ * for the given owner:
+ * - Always irreversible: Saved (-15), Profile (-6), Tagged (-9000)
+ * - Community Wall (-7, ownerId < 0): irreversible (VK blocks target_album_id=-7 for communities)
+ * - Personal Wall (-7, ownerId > 0) and regular albums (> 0): reversible
+ */
+export function isIrreversibleServiceAlbum(albumId: number, ownerId?: number): boolean {
+  if (ALWAYS_IRREVERSIBLE_SERVICE_ALBUMS.has(albumId)) {
+    return true;
+  }
+  if (albumId === SERVICE_ALBUM_IDS.WALL && ownerId !== undefined && ownerId < 0) {
+    return true;
+  }
+  return false;
+}
+
 /**
  * Filters and orders albums for the Source ("Откуда") selector:
  * - Always hides Tagged photos (-9000)

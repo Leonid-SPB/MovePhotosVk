@@ -13,6 +13,7 @@ import { SERVICE_ALBUM_IDS, VIRTUAL_ALBUM_IDS } from '../../config/constants';
 import {
   filterDestinationAlbums,
   filterSourceAlbums,
+  isIrreversibleServiceAlbum,
   parseDestSelection,
   parseSourceSelection,
   type DestAlbumSelection,
@@ -31,8 +32,8 @@ interface OwnerAndAlbumBarProps {
   srcPhotosCount: number;
   dstAlbumCount: number;
   disabled: boolean;
-  savedWarningDismissed?: boolean;
-  onDismissSavedWarning?: () => void;
+  dismissedServiceWarnings?: ReadonlySet<string>;
+  onDismissServiceWarning?: (warningKey: string) => void;
   onOwnerChange: (ownerId: number) => void;
   onSrcAlbumChange: (album: SourceAlbumSelection) => void;
   onDstAlbumChange: (album: DestAlbumSelection) => void;
@@ -50,8 +51,8 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
   srcPhotosCount,
   dstAlbumCount,
   disabled,
-  savedWarningDismissed = false,
-  onDismissSavedWarning,
+  dismissedServiceWarnings,
+  onDismissServiceWarning,
   onOwnerChange,
   onSrcAlbumChange,
   onDstAlbumChange,
@@ -105,6 +106,38 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
     () => `${ownerId}:${language}:${albums.map((a) => `${a.id}=${a.size}`).join(',')}`,
     [ownerId, language, albums],
   );
+
+  const serviceWarning = useMemo(() => {
+    if (typeof srcAlbum !== 'number' || !isIrreversibleServiceAlbum(srcAlbum, ownerId)) {
+      return null;
+    }
+    const key = `${ownerId < 0 ? 'community' : 'user'}:${srcAlbum}`;
+    if (dismissedServiceWarnings?.has(key)) {
+      return null;
+    }
+    if (srcAlbum === SERVICE_ALBUM_IDS.SAVED) {
+      return {
+        key,
+        title: t('savedAlbumWarnTitle'),
+        subtitle: t('savedAlbumWarnDesc'),
+      };
+    }
+    if (srcAlbum === SERVICE_ALBUM_IDS.PROFILE) {
+      return {
+        key,
+        title: t('communityProfileWarnTitle'),
+        subtitle: t('communityProfileWarnDesc'),
+      };
+    }
+    if (srcAlbum === SERVICE_ALBUM_IDS.WALL && ownerId < 0) {
+      return {
+        key,
+        title: t('communityWallWarnTitle'),
+        subtitle: t('communityWallWarnDesc'),
+      };
+    }
+    return null;
+  }, [srcAlbum, ownerId, dismissedServiceWarnings, t]);
 
   return (
     <Group className="mp-owner-group" separator="hide">
@@ -218,14 +251,14 @@ export const OwnerAndAlbumBar = memo(function OwnerAndAlbumBar({
         </div>
       </Div>
 
-      {srcAlbum === SERVICE_ALBUM_IDS.SAVED && !savedWarningDismissed && (
+      {serviceWarning && (
         <Div>
           <Banner
-            title={t('savedAlbumWarnTitle')}
-            subtitle={t('savedAlbumWarnDesc')}
+            title={serviceWarning.title}
+            subtitle={serviceWarning.subtitle}
             after="dismiss"
             dismissLabel={t('close')}
-            onDismiss={onDismissSavedWarning}
+            onDismiss={() => onDismissServiceWarning?.(serviceWarning.key)}
           />
         </Div>
       )}

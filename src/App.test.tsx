@@ -551,6 +551,17 @@ describe('App Phase 4 & 5 workspace', () => {
     render(<App bridgeOverride={bridge} launchParamsOverride={mockLaunchParams} />);
     await selectCustomOption('Откуда', /Сохранённые фотографии/);
     expect(await screen.findByText(/Служебный альбом/)).toBeInTheDocument();
+
+    // Switching to community Wall (-7) shows community wall irreversibility warning
+    await selectCustomOption('Владелец альбомов', /MovePhotos Support Community/);
+    await waitFor(() => {
+      expect(screen.getByLabelText('Откуда')).not.toBeDisabled();
+      expect(useWorkspaceStore.getState().albumsByOwner[-45558877]?.length).toBeGreaterThan(0);
+    });
+    await selectCustomOption('Откуда', /Фотографии на стене/);
+    expect(
+      await screen.findByText('Служебный альбом «Фотографии сообщества (стена)»'),
+    ).toBeInTheDocument();
   });
 
   it('shows a confirmation alert before reordering when client-side filters are active', async () => {

@@ -5,6 +5,7 @@ import {
   filterDestinationAlbums,
   filterSourceAlbums,
   getPrimaryActionMode,
+  isIrreversibleServiceAlbum,
 } from './albums';
 import type { VkAlbum } from './types';
 
@@ -55,5 +56,14 @@ describe('albums domain rules', () => {
 
     expect(checkAlbumOverflow(500, 9500).overflow).toBe(false);
     expect(checkAlbumOverflow(501, 9500).overflow).toBe(true);
+  });
+
+  it('identifies irreversible service albums for personal profiles vs communities', () => {
+    expect(isIrreversibleServiceAlbum(10, 100001)).toBe(false);
+    expect(isIrreversibleServiceAlbum(SERVICE_ALBUM_IDS.WALL, 100001)).toBe(false);
+    expect(isIrreversibleServiceAlbum(SERVICE_ALBUM_IDS.SAVED, 100001)).toBe(true);
+    expect(isIrreversibleServiceAlbum(SERVICE_ALBUM_IDS.PROFILE, -45558877)).toBe(true);
+    expect(isIrreversibleServiceAlbum(SERVICE_ALBUM_IDS.WALL, -45558877)).toBe(true);
+    expect(isIrreversibleServiceAlbum(SERVICE_ALBUM_IDS.TAGGED, 100001)).toBe(true);
   });
 });

@@ -167,7 +167,7 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
           'В списке «Владелец альбомов» вверху экрана вместо «Мои альбомы» выберите нужное сообщество.',
           'Выберите альбомы «Откуда» и «Куда», отметьте фотографии и выполните перенос, сортировку или поиск дубликатов так же, как для личной страницы.',
         ],
-        tip: 'В списке отображаются сообщества, в которых вы назначены администратором, редактором или модератором. Если вы только что создали альбом прямо в ВК, нажмите кнопку обновления рядом со списком владельцев.',
+        tip: 'В списке отображаются сообщества, в которых вы назначены администратором, редактором или модератором. Фотографии со стены группы отображаются в «Откуда» как «Фотографии сообщества»; перенос из служебных альбомов сообщества (стена и фото со страницы) необратим по ограничениям ВК. Если вы только что создали альбом прямо в ВК, нажмите кнопку обновления рядом со списком владельцев.',
       },
       {
         id: 'filter-sort-reorder',
@@ -178,7 +178,7 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
           'Нажмите «Применить», чтобы увидеть результат.',
           'Чтобы закрепить новый порядок прямо в ВКонтакте, выберите этот же обычный альбом и в списке «Куда», затем нажмите «Переупорядочить» внизу экрана.',
         ],
-        tip: 'Служебные альбомы («Сохранённые», «Фотографии со стены») в ВКонтакте не поддерживают изменение порядка. После сохранения нового порядка сортировка автоматически возвращается к порядку альбома.',
+        tip: 'Служебные альбомы («Сохранённые», «Фотографии со стены», «Фотографии сообщества», фото профиля) в ВКонтакте не поддерживают изменение порядка. После сохранения нового порядка сортировка автоматически возвращается к порядку альбома.',
       },
       {
         id: 'duplicates',
@@ -225,9 +225,9 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
       },
       {
         id: 'faq-saved-album',
-        question: 'Почему фото из «Сохранённых» нельзя вернуть обратно и отменить их перенос?',
+        question: 'Какие ограничения есть у служебных альбомов («Сохранённые», стена и фото профиля сообщества)?',
         answer:
-          '«Сохранённые фотографии» — это особый служебный альбом ВКонтакте. Платформа позволяет переносить снимки из него в обычные альбомы, но не разрешает переносить их обратно. В истории такие операции помечены значком замка («Необратимо»). Если вы переносили дубликаты сразу из нескольких альбомов, отмена вернёт на место все фото из обычных альбомов и пропустит снимки из «Сохранённых».',
+          'ВКонтакте позволяет переносить снимки из служебных альбомов («Сохранённые фотографии», «Фотографии сообщества» со стены группы и «Фотографии со страницы сообщества») в обычные альбомы, но запрещает переносить их обратно — поэтому отмена («История / Отмена») для них недоступна (в истории такие операции отмечены значком замка «Необратимо»). Текущую главную фотографию сообщества ВК также может не разрешить перенести. Личные «Фотографии на стене» вернуть обратно можно, но менять порядок фотографий ВК запрещает во всех служебных альбомах. Если вы переносили дубликаты сразу из нескольких альбомов, отмена вернёт на место фото из обычных альбомов и пропустит необратимые служебные.',
       },
       {
         id: 'faq-album-limit',
@@ -350,7 +350,7 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
           'Open the "Album Owner" dropdown at the top and switch from "My Albums" to your community.',
           'Select "From" and "To" albums, pick photos, and move, sort, export, or scan for duplicates just like with personal albums.',
         ],
-        tip: 'Only communities where you are an admin, editor, or moderator appear here. If you just created an album directly on VK, click the refresh button next to "Album Owner".',
+        tip: 'Only communities where you are an admin, editor, or moderator appear here. Community wall photos appear in "From" as the community wall album; moving photos out of community service albums (wall and community profile photos) cannot be undone due to VK restrictions. If you just created an album directly on VK, click the refresh button next to "Album Owner".',
       },
       {
         id: 'filter-sort-reorder',
@@ -361,7 +361,7 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
           'Click "Apply" to view the sorted or filtered photos.',
           'To permanently save the new order in VK, select the exact same regular album in "To" as well, then click "Reorder" at the bottom.',
         ],
-        tip: 'VK does not allow reordering service albums such as Saved Photos or Wall Photos. After saving the new order, sorting automatically resets to "Album order" so you see your saved layout.',
+        tip: 'VK does not allow reordering service albums such as Saved Photos, Wall Photos, or Profile Photos. After saving the new order, sorting automatically resets to "Album order" so you see your saved layout.',
       },
       {
         id: 'duplicates',
@@ -408,9 +408,9 @@ export const HELP_CONTENT: Record<AppLanguage, HelpGuideContent> = {
       },
       {
         id: 'faq-saved-album',
-        question: 'Why can\'t I move photos back into "Saved Photos" or undo a move from it?',
+        question: 'What limitations apply to VK service albums (Saved Photos, Community Wall, Community Profile)?',
         answer:
-          '"Saved Photos" is a special VK service album. VK allows moving photos out of it into regular albums, but does not allow moving photos back in. Such operations appear with a "Locked" icon in History. If a Duplicates move included both regular albums and Saved Photos, Undo restores all photos from regular albums and skips those from Saved Photos.',
+          'VK allows moving photos out of Saved Photos, Community Wall, and Community Profile albums into regular albums, but blocks moving photos back into them — so Undo is unavailable (these entries appear with a "Locked" icon in History). VK may also prevent moving the active community avatar photo. Personal Wall photos can be moved back, though VK does not allow reordering any service album. If a Duplicates move included both regular and irreversible service albums, Undo restores all photos from regular albums and skips the non-reversible ones.',
       },
       {
         id: 'faq-album-limit',

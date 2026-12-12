@@ -30,11 +30,21 @@ function createHarness(bridgeOverride?: VkBridgeAdapter) {
 }
 
 describe('undoService', () => {
-  it('classifies Saved (-15) and Profile (-6) moves as non-reversible and handles mixed Duplicates moves', () => {
-    expect(isAlbumMoveReversible(101)).toBe(true);
-    expect(isAlbumMoveReversible(SERVICE_ALBUM_IDS.WALL)).toBe(true);
-    expect(isAlbumMoveReversible(SERVICE_ALBUM_IDS.SAVED)).toBe(false);
-    expect(isAlbumMoveReversible(SERVICE_ALBUM_IDS.PROFILE)).toBe(false);
+  it('classifies Saved (-15), Profile (-6), and Community Wall (-7) moves as non-reversible and handles mixed Duplicates moves', () => {
+    expect(isAlbumMoveReversible(101, 100001)).toBe(true);
+    expect(isAlbumMoveReversible(SERVICE_ALBUM_IDS.WALL, 100001)).toBe(true);
+    expect(isAlbumMoveReversible(SERVICE_ALBUM_IDS.WALL, -45558877)).toBe(false);
+    expect(isAlbumMoveReversible(SERVICE_ALBUM_IDS.SAVED, 100001)).toBe(false);
+    expect(isAlbumMoveReversible(SERVICE_ALBUM_IDS.PROFILE, -45558877)).toBe(false);
+
+    const communityWallOnly = createMoveUndoRecord({
+      ownerId: -45558877,
+      movedItems: [{ photoId: 2000, fromAlbumId: SERVICE_ALBUM_IDS.WALL, toAlbumId: 201 }],
+      srcAlbumTitle: 'Фотографии сообщества',
+      dstAlbumTitle: 'Screenshots',
+    });
+    expect(communityWallOnly?.reversible).toBe(false);
+    expect(communityWallOnly?.nonReversibleReason).toBe('service_album_source');
 
     const savedOnly = createMoveUndoRecord({
       ownerId: 100001,

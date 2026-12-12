@@ -209,7 +209,9 @@ function AppContent({
   const [canRecommend, setCanRecommend] = useState(false);
   const [welcomeShownThisSession, setWelcomeShownThisSession] = useState(false);
   const [bookmarkReminderHidden, setBookmarkReminderHidden] = useState(false);
-  const [savedWarningDismissed, setSavedWarningDismissed] = useState(false);
+  const [dismissedServiceWarnings, setDismissedServiceWarnings] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [mobileRangeHintDismissed, setMobileRangeHintDismissed] = useState<boolean>(() =>
     readMobileRangeHintDismissed(),
   );
@@ -1227,8 +1229,14 @@ function AppContent({
                     srcPhotosCount={store.totalPhotosCount}
                     dstAlbumCount={store.dstAlbumCount}
                     disabled={store.loadingAlbums || isTaskBusy}
-                    savedWarningDismissed={savedWarningDismissed}
-                    onDismissSavedWarning={() => setSavedWarningDismissed(true)}
+                    dismissedServiceWarnings={dismissedServiceWarnings}
+                    onDismissServiceWarning={(key) =>
+                      setDismissedServiceWarnings((prev) => {
+                        const next = new Set(prev);
+                        next.add(key);
+                        return next;
+                      })
+                    }
                     onOwnerChange={handleOwnerChange}
                     onSrcAlbumChange={handleSrcAlbumChange}
                     onDstAlbumChange={handleDstAlbumChange}

@@ -40,6 +40,12 @@ export const en: Record<TranslationKey, string> = {
   refreshAlbumsTitle: 'Refresh album list',
   savedAlbumWarnTitle: 'Service Album "Saved Photos"',
   savedAlbumWarnDesc: 'Photos moved out of Saved Photos cannot be moved back due to VK platform limitations (Undo is unavailable for them).',
+  communityProfileWarnTitle: 'Service Album "Community Profile Photos"',
+  communityProfileWarnDesc:
+    'Photos moved out of this album cannot be moved back due to VK platform limitations (Undo is unavailable). VK may also prevent moving the active community avatar.',
+  communityWallWarnTitle: 'Service Album "Community Wall Photos"',
+  communityWallWarnDesc:
+    'Photos moved out of a community wall album cannot be moved back into it due to VK platform limitations (Undo is unavailable for them).',
 
   // Primary Action
   actionMove: 'Move',
@@ -180,7 +186,7 @@ export const en: Record<TranslationKey, string> = {
   undoClearHistoryBtn: 'Clear history',
   undoClearHistoryTooltip: 'Remove all entries from operation history (your photos will not be changed)',
   undoLockedLabel: 'Locked',
-  undoNotReversibleReason: 'Photos moved from service albums (Saved) cannot be restored',
+  undoNotReversibleReason: 'Photos moved from service albums (Saved, Profile, or Community Wall) cannot be restored',
   undoPartialNotice: 'Partial undo — skipped service-album photos',
 
   // Duplicate Search & Export
